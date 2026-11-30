@@ -545,7 +545,7 @@ pre {
 const _esc = (value) => String(value == null ? '' : value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 // Card-owned support footer. Never mutates document or foreign cards.
 const _LOCAL_SUPPORT_KEY = 'ha-purge-cache-support-dismissed';
-const _LOCAL_DONATE_HTML = '<div class="donate-section" data-source="own-card" style="margin:8px 0 0;padding:4px 0;background:none;border:0;box-shadow:none;min-height:0;display:flex;gap:8px;align-items:center;flex-wrap:wrap;flex-direction:row;justify-content:flex-start;text-align:left"><a href="https://buymeacoffee.com/macsiem" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;min-width:44px;min-height:44px;font-size:11px;color:var(--secondary-text-color,#64748b);font-weight:400;text-decoration:underline">Optional support for HA Tools</a><button type="button" class="support-dismiss" aria-label="Dismiss support link" style="margin-left:auto;padding:2px 6px;min-height:44px;min-width:44px;line-height:1;border:0;background:none;color:var(--secondary-text-color,#64748b);cursor:pointer">×</button></div>';
+const _LOCAL_DONATE_HTML = '<div class="donate-section" data-source="own-card" style="margin:8px 0 0;padding:4px 0;background:none;border:0;box-shadow:none;min-height:0;display:flex;gap:8px;align-items:center;flex-wrap:wrap;flex-direction:row;justify-content:flex-start;text-align:left"><a href="https://buymeacoffee.com/macsiem" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;min-width:44px;min-height:44px;font-size:12px;color:var(--secondary-text-color,#64748b);font-weight:400;text-decoration:underline">Optional support for HA Tools</a><button type="button" class="support-dismiss" aria-label="Dismiss support link" style="margin-left:auto;padding:2px 6px;min-height:44px;min-width:44px;line-height:1;border:0;background:none;color:var(--secondary-text-color,#64748b);cursor:pointer">×</button></div>';
 function _localSupportDismissed() { try { return localStorage.getItem(_LOCAL_SUPPORT_KEY) === '1'; } catch (_) { return false; } }
 function _bindLocalSupportDismiss(root) { root.querySelector('.support-dismiss')?.addEventListener('click', () => { try { localStorage.setItem(_LOCAL_SUPPORT_KEY, '1'); } catch (_) {} root.querySelector('.donate-section[data-source="own-card"]')?.remove(); }); }
 /* ============================================================ */
@@ -1754,8 +1754,10 @@ ${createUiV3({ language: this._lang }).css}
           box-sizing: border-box;
           min-width: 0;
         }
-        .stat-label { font-size: 12px; font-weight: 600; color: var(--bento-text-secondary); letter-spacing: 0.5px; margin-bottom: 6px; word-break: break-word; }
+        .stat-label { font-size: 12px; font-weight: 600; color: var(--bento-text-secondary); letter-spacing: 0.04em; margin-bottom: 6px; word-break: normal; }
         .stat-value { font-size: 14px; font-weight: 500; word-break: break-word; overflow: hidden; }
+        /* Reserve space for counts plus optional storage details during background reads. */
+        #stat-ls, #stat-ss, #stat-cs { min-block-size: 48px; }
         .stat-num { font-size: 22px; font-weight: 700; color: var(--bento-primary); }
         .stat-sub { font-size: 12px; color: var(--bento-text-secondary); }
 
@@ -1780,7 +1782,7 @@ ${createUiV3({ language: this._lang }).css}
           cursor: pointer;
           text-align: left;
           font-family: 'Inter', sans-serif;
-          font-size: 13px;
+          font-size: 14px;
           font-weight: 500;
           color: var(--bento-text);
           transition: all 0.15s ease;
@@ -1875,7 +1877,7 @@ ${createUiV3({ language: this._lang }).css}
           font-size: 12px;
         }
         .key-row:hover { background: rgba(0,0,0,0.03); }
-        .key-name { flex: 1; font-family: 'Menlo', 'Consolas', monospace; font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .key-name { flex: 1; font-family: 'Menlo', 'Consolas', monospace; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .key-size { font-weight: 600; color: var(--bento-text-secondary); min-width: 50px; text-align: right; }
         .btn-sm {
           padding: 2px 6px;
@@ -1883,7 +1885,7 @@ ${createUiV3({ language: this._lang }).css}
           border-radius: 4px;
           background: var(--card-background-color, white);
           cursor: pointer;
-          font-size: 10px;
+          font-size: 12px;
           line-height: 1;
         }
         .btn-sm.btn-danger { color: var(--bento-error); border-color: rgba(239, 68, 68, 0.3); }
@@ -1922,12 +1924,12 @@ ${createUiV3({ language: this._lang }).css}
           .stats-grid { grid-template-columns: 1fr; gap: 8px; }
           .stat-card { padding: 10px 8px; }
           .actions-grid { grid-template-columns: 1fr; gap: 8px; }
-          .action-btn { padding: 12px 14px; font-size: 12px; }
+          .action-btn { padding: 12px 14px; }
         }
         @media (max-width: 360px) {
           .stats-grid { grid-template-columns: 1fr; gap: 6px; }
           .stat-card { padding: 8px 6px; }
-          .action-btn { padding: 10px 12px; font-size: 13px; gap: 6px; }
+          .action-btn { padding: 10px 12px; gap: 6px; }
           .action-btn .action-icon { font-size: 18px; }
         }
 
@@ -2040,7 +2042,7 @@ ${createUiV3({ language: this._lang }).css}
           <div class="cache-col">
             <div class="stats-grid">
               <div class="stat-card">
-                <div class="stat-label">localStorage</div>
+                <div class="stat-label">local<wbr>Storage</div>
                 <div class="stat-value" id="stat-ls">\u2022\u2022\u2022</div>
               </div>
               <div class="stat-card">
