@@ -70,3 +70,19 @@ test('changing sizes reorders key rows while retaining focused control', async (
   assert.ok(rows.indexOf(small)<rows.findIndex(button=>button.dataset.key==='big')); assert.equal(root.activeElement,small);
   f.dom.window.close();
 });
+test('result comparisons share a scale and do not invent bars for unknown measurements', async () => {
+  const f=fixture(); await tick(); const {card,root}=f;
+  const row = {store:'localStorage', unit:'keys', status:'partial', before:8, after:2, removed:6, failed:0, unknown:0, untouched:null, removedNames:[], failedNames:[]};
+  card._actionResult={status:'partial',components:[row]}; card._renderResult();
+  let rows=root.querySelectorAll('.comparison-row');
+  assert.match(rows[0].textContent,/Before: 8 keys/); assert.match(rows[1].textContent,/After: 2 keys/);
+  assert.equal(rows[0].querySelector('.comparison-fill').style.width,'100%'); assert.equal(rows[1].querySelector('.comparison-fill').style.width,'25%');
+  assert.equal(rows[0].querySelector('.comparison-track').getAttribute('aria-hidden'),'true');
+  row.before=null; row.after=0; card._renderResult(); rows=root.querySelectorAll('.comparison-row');
+  assert.match(rows[0].textContent,/unknown/); assert.equal(rows[0].querySelector('.comparison-track'),null);
+  assert.match(rows[1].textContent,/0 keys/); assert.equal(rows[1].querySelector('.comparison-fill').style.width,'0%');
+  for(const [store,unit] of [['sessionStorage','keys'],['cacheStorage','caches'],['serviceWorkers','registrations'],['toolScripts','refetches']]) {
+    row.store=store; row.unit=unit; card._renderResult(); assert.equal(root.querySelectorAll('.comparison-row').length,2);
+  }
+  f.dom.window.close();
+});

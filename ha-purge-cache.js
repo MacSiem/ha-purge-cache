@@ -1555,9 +1555,17 @@ class HAPurgeCache extends HTMLElement {
       : { before: 'Before', after: 'After', removed: 'Removed', failed: 'Failed', unknown: 'Unknown', untouched: 'Excluded (observed)', refetched: 'Refetched', keys: 'keys', caches: 'caches', registrations: 'registrations', refetches: 'scripts' };
     const count = value => value == null ? (pl ? 'nieznane' : 'unknown') : String(value);
     container.innerHTML = `<h3>${pl ? 'Wynik wybranej akcji' : 'Selected action result'}</h3>${ui.statusHtml(this._actionResult.status)}` + this._actionResult.components.map(row => {
-      const fields = row.store === 'toolScripts' ? ['before', 'after', 'refetched', 'failed', 'unknown'] : ['before', 'after', 'removed', 'failed', 'unknown'];
+      const measured = value => Number.isSafeInteger(value) && value >= 0;
+      const scale = Math.max(1, ...[row.before, row.after].filter(measured));
+      const comparison = ['before', 'after'].map(field => {
+        const value = row[field];
+        const text = measured(value) ? `${value} ${labels[row.unit]}` : count(null);
+        const bar = measured(value) ? `<div class="comparison-track" aria-hidden="true"><div class="comparison-fill" style="width:${value / scale * 100}%"></div></div>` : '';
+        return `<div class="comparison-row"><span>${labels[field]}: ${text}</span>${bar}</div>`;
+      }).join('');
+      const fields = row.store === 'toolScripts' ? ['refetched', 'failed', 'unknown'] : ['removed', 'failed', 'unknown'];
       if (row.untouched != null) fields.push('untouched');
-      return `<section class="purge-component"><h4>${this._esc(row.store)} · ${labels[row.unit]}</h4>${ui.statusHtml(row.status)}<dl>${fields.map(field => `<div><dt>${labels[field]}</dt><dd>${count(row[field])}</dd></div>`).join('')}</dl>` +
+      return `<section class="purge-component"><h4>${this._esc(row.store)} · ${labels[row.unit]}</h4>${ui.statusHtml(row.status)}<div class="comparison">${comparison}</div><dl>${fields.map(field => `<div><dt>${labels[field]}</dt><dd>${count(row[field])}</dd></div>`).join('')}</dl>` +
         (row.removedNames.length ? `<p>${labels.removed}: ${row.removedNames.map(name => `<code>${this._esc(name)}</code>`).join(', ')}</p>` : '') +
         (row.failedNames.length ? `<p>${labels.failed}: ${row.failedNames.map(name => `<code>${this._esc(name)}</code>`).join(', ')}</p>` : '') +
         (row.status === 'no_data' ? `<p>${pl ? 'Nie znaleziono pasujących skryptów HACS. Niczego nie pobrano.' : 'No eligible HACS scripts were found. Nothing was fetched.'}</p>` : '') +
@@ -1844,7 +1852,8 @@ ${createUiV3({ language: this._lang }).css}
         .keys-header .chevron { transition: transform 0.2s; }
         .keys-header.collapsed .chevron { transform: rotate(-90deg); }
         #ls-keys {
-          max-height: 300px;
+          height: 176px;
+          box-sizing: border-box;
           overflow-y: auto;
           padding: 6px;
         }
@@ -1925,6 +1934,10 @@ ${createUiV3({ language: this._lang }).css}
         .purge-result h3 { font-size: 16px; }
         .purge-component { padding: 12px 0; border-bottom: 1px solid var(--bento-border); }
         .purge-component h4 { margin: 0 0 8px; overflow-wrap: anywhere; }
+        .comparison { display: grid; gap: 8px; margin: 10px 0; }
+        .comparison-row { display: grid; gap: 4px; font-size: 13px; }
+        .comparison-track { height: 8px; border-radius: 4px; background: var(--bento-border); overflow: hidden; }
+        .comparison-fill { height: 100%; background: var(--bento-primary); }
         .purge-component dl { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 10px 0; }
         .purge-component dl div { min-width: 0; }
         .purge-component dt, .purge-result p { font-size: 12px; line-height: 1.6; }
