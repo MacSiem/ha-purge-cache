@@ -1,4 +1,4 @@
-/* HA Tools split — ha-purge-cache v4.2.0 (2026-10-13) — single-tool standalone repo */
+/* HA Tools split — ha-purge-cache v4.3.0 (proposed) — single-tool standalone repo */
 (function() {
 'use strict';
 
@@ -40,7 +40,7 @@ function createUiV3({ language = 'en' } = {}) {
 
 const _PURGE_LIMIT = 512;
 const _PURGE_NAME_LIMIT = 2048;
-const _PURGE_EXCLUSIONS = new Set(['ha-purge-cache-support-dismissed', 'purge-cache-tips-v1.0.0']);
+const _PURGE_EXCLUSIONS = new Set(['ha-purge-cache-support-dismissed', 'purge-cache-tips-v1.0.0', 'purge-cache-help-open-v1']);
 
 /**
  * Standalone Purge Cache card
@@ -561,10 +561,11 @@ class HAPurgeCache extends HTMLElement {
   setConfig(config) {
     let signature;
     try { signature = JSON.stringify(config || {}); } catch (_) { signature = null; }
-    if (signature === null || signature !== this._configSignature) this._invalidate();
+    const changed = signature === null || signature !== this._configSignature;
+    if (changed) this._invalidate();
     this._configSignature = signature;
     this._config = { ...(config || {}) };
-    if (this._rendered && this._hass) this._render();
+    if (changed && this._rendered && this._hass) this._render();
   }
   constructor() {
     super();
@@ -590,6 +591,8 @@ class HAPurgeCache extends HTMLElement {
     this._connectionBound = false;
     this._browserBound = false;
     this._contextEvent = () => this._invalidate();
+    this._overviewEvent = () => { if (!document.hidden) this._collectStats(); };
+    this._lastOverview = 0;
   }
 
   _confirm(message, onConfirm, keyName = null) {
@@ -628,6 +631,7 @@ class HAPurgeCache extends HTMLElement {
   get _t() {
     const T = {
       pl: {
+        safeGroup: 'Bez usuwania danych użytkownika', dangerGroup: 'Usuwa dane przeglądarki', helpSummary: 'ⓘ Jak to działa?',
         title: 'Wyczy\u015B\u0107 Cache',
         subtitle: 'Wyczy\u015B\u0107 cache przegl\u0105darki, Service Workers, localStorage i skrypty narz\u0119dzi.',
         warningTitle: '\u26A0\uFE0F Uwaga:',
@@ -689,10 +693,11 @@ class HAPurgeCache extends HTMLElement {
         logPurgeIncomplete: 'Czyszczenie niepełne. Błędy pozostają widoczne; ponów akcję lub przeładuj ręcznie.',
         confirmKey: (key) => `Usunąć klucz ${key}? Zapisane dane lub logowanie mogą przepaść. Anuluj, aby je zachować.`,
         logPurgeStart: '\u{1F9F9} Rozpoczynam pe\u0142ne czyszczenie...',
-        logPurgeDone: '\u{1F389} Gotowe! Przeładowuję stronę.',
+        logPurgeDone: '\u{1F389} Gotowe! Przejrzyj wynik.',
         logHardReload: '\u{1F504} Hard reload za 1s...',
       },
       en: {
+        safeGroup: 'Keep user data', dangerGroup: 'Deletes browser data', helpSummary: 'ⓘ How does it work?',
         title: 'Purge Cache',
         subtitle: 'Clear browser cache, Service Workers, localStorage and tool scripts.',
         warningTitle: '\u26A0\uFE0F Warning:',
@@ -754,7 +759,7 @@ class HAPurgeCache extends HTMLElement {
         logPurgeIncomplete: 'Cleanup incomplete. Errors remain visible; retry the action or reload manually.',
         confirmKey: (key) => `Delete key ${key}? Saved data or login may be lost. Cancel to keep it.`,
         logPurgeStart: '\u{1F9F9} Starting full purge...',
-        logPurgeDone: '\u{1F389} Done! Reloading the page.',
+        logPurgeDone: '\u{1F389} Done! Review the result.',
         logHardReload: '\u{1F504} Hard reload in 1s...',
       }
     };
@@ -788,6 +793,7 @@ class HAPurgeCache extends HTMLElement {
     if (!this._authorized()) { this._invalidate(); this.shadowRoot.querySelector('.donate-section')?.remove(); }
     this._refreshActionControls();
     if (authorityChanged && this.isConnected) this._collectStats();
+    else if (this.isConnected && !document.hidden && Date.now() - this._lastOverview >= 15000) this._collectStats();
   }
 
   _refreshLocaleLabels(previousText) {
@@ -847,6 +853,7 @@ class HAPurgeCache extends HTMLElement {
       this._statsQueued = queued;
       return queued;
     }
+    this._lastOverview = Date.now();
     const token = this._token();
     const pending = this._readOverview(token).finally(() => {
       if (this._statsPromise === pending) this._statsPromise = null;
@@ -858,7 +865,7 @@ class HAPurgeCache extends HTMLElement {
   async _readOverview(token) {
     if (!this._current(token)) return;
     this._loading = true;
-    this._showLoadingState();
+    if (!Object.keys(this._stats).length) this._showLoadingState();
     const stats = {};
     try {
 
@@ -990,6 +997,27 @@ class HAPurgeCache extends HTMLElement {
     const root = this.shadowRoot;
     if (!root) return;
 
+    const setMarkup = (node, html) => {
+      const template = document.createElement('template');
+      template.innerHTML = html;
+      const patch = (oldNode, newNode) => {
+        if (oldNode.nodeType !== newNode.nodeType || oldNode.nodeName !== newNode.nodeName) { oldNode.replaceWith(newNode.cloneNode(true)); return; }
+        if (oldNode.nodeType === 3) { if (oldNode.data !== newNode.data) oldNode.data = newNode.data; return; }
+        for (const attr of [...oldNode.attributes]) if (!newNode.hasAttribute(attr.name)) oldNode.removeAttribute(attr.name);
+        for (const attr of [...newNode.attributes]) if (oldNode.getAttribute(attr.name) !== attr.value) oldNode.setAttribute(attr.name, attr.value);
+        while (oldNode.childNodes.length > newNode.childNodes.length) oldNode.lastChild.remove();
+        for (let i = 0; i < newNode.childNodes.length; i++) {
+          if (!oldNode.childNodes[i]) oldNode.append(newNode.childNodes[i].cloneNode(true));
+          else patch(oldNode.childNodes[i], newNode.childNodes[i]);
+        }
+      };
+      const wrapper = document.createElement('div'); wrapper.append(template.content);
+      while (node.childNodes.length > wrapper.childNodes.length) node.lastChild.remove();
+      for (let i = 0; i < wrapper.childNodes.length; i++) {
+        if (!node.childNodes[i]) node.append(wrapper.childNodes[i].cloneNode(true));
+        else patch(node.childNodes[i], wrapper.childNodes[i]);
+      }
+    };
     const t = this._t;
     const s = this._stats;
     if (!this._authorized()) return;
@@ -997,45 +1025,45 @@ class HAPurgeCache extends HTMLElement {
     // Update stat cards
     const lsEl = root.querySelector('#stat-ls');
     if (lsEl && s.localStorage) {
-      lsEl.innerHTML = s.localStorage.error
+      setMarkup(lsEl, s.localStorage.error
         ? `<span class="stat-num stat-unavail">—</span> <span class="stat-sub"><span data-locale-text="statReadFailed">${t.statReadFailed}</span></span>`
-        : `<span class="stat-num">${s.localStorage.count}</span> <span data-locale-text="statKeys">${t.statKeys}</span> <span class="stat-sub">(${s.localStorage.sizeKB} KB)</span>`;
+        : `<span class="stat-num">${s.localStorage.count}</span> <span data-locale-text="statKeys">${t.statKeys}</span> <span class="stat-sub">(${s.localStorage.sizeKB} KB)</span>`);
     }
 
     const ssEl = root.querySelector('#stat-ss');
     if (ssEl && s.sessionStorage) {
-      ssEl.innerHTML = s.sessionStorage.error
+      setMarkup(ssEl, s.sessionStorage.error
         ? `<span class="stat-num stat-unavail">—</span> <span class="stat-sub"><span data-locale-text="statReadFailed">${t.statReadFailed}</span></span>`
-        : `<span class="stat-num">${s.sessionStorage.count}</span> <span data-locale-text="statKeys">${t.statKeys}</span> <span class="stat-sub">(${s.sessionStorage.sizeKB} KB)</span>`;
+        : `<span class="stat-num">${s.sessionStorage.count}</span> <span data-locale-text="statKeys">${t.statKeys}</span> <span class="stat-sub">(${s.sessionStorage.sizeKB} KB)</span>`);
     }
 
     const swEl = root.querySelector('#stat-sw');
     if (swEl && s.serviceWorkers) {
       if (s.serviceWorkers.error) {
-        swEl.innerHTML = `<span class="stat-num stat-unavail">—</span> <span class="stat-sub"><span data-locale-text="statReadFailed">${t.statReadFailed}</span></span>`;
+        setMarkup(swEl, `<span class="stat-num stat-unavail">—</span> <span class="stat-sub"><span data-locale-text="statReadFailed">${t.statReadFailed}</span></span>`);
       } else if (s.serviceWorkers.unavailable) {
-        swEl.innerHTML = `<span class="stat-num stat-unavail">\u2014</span> <span class="stat-sub"><span data-locale-text="statUnavailable">${t.statUnavailable}</span></span>`;
+        setMarkup(swEl, `<span class="stat-num stat-unavail">\u2014</span> <span class="stat-sub"><span data-locale-text="statUnavailable">${t.statUnavailable}</span></span>`);
       } else {
-        swEl.innerHTML = `<span class="stat-num">${s.serviceWorkers.count}</span> <span data-locale-text="statRegistered">${t.statRegistered}</span>`;
+        setMarkup(swEl, `<span class="stat-num">${s.serviceWorkers.count}</span> <span data-locale-text="statRegistered">${t.statRegistered}</span>`);
       }
     }
 
     const csEl = root.querySelector('#stat-cs');
     if (csEl && s.cacheStorage) {
       if (s.cacheStorage.error) {
-        csEl.innerHTML = `<span class="stat-num stat-unavail">—</span> <span class="stat-sub"><span data-locale-text="statReadFailed">${t.statReadFailed}</span></span>`;
+        setMarkup(csEl, `<span class="stat-num stat-unavail">—</span> <span class="stat-sub"><span data-locale-text="statReadFailed">${t.statReadFailed}</span></span>`);
       } else if (s.cacheStorage.unavailable) {
-        csEl.innerHTML = `<span class="stat-num stat-unavail">\u2014</span> <span class="stat-sub"><span data-locale-text="statUnavailable">${t.statUnavailable}</span></span>`;
+        setMarkup(csEl, `<span class="stat-num stat-unavail">\u2014</span> <span class="stat-sub"><span data-locale-text="statUnavailable">${t.statUnavailable}</span></span>`);
       } else {
       const total = s.cacheStorage.caches.every(c => Number.isInteger(c.entries)) ? s.cacheStorage.caches.reduce((sum, c) => sum + c.entries, 0) : '—';
-      csEl.innerHTML = `<span class="stat-num">${s.cacheStorage.count}</span> <span data-locale-text="statCaches">${t.statCaches}</span> <span class="stat-sub">(${total} <span data-locale-text="statEntries">${t.statEntries}</span>)</span>`;
+      setMarkup(csEl, `<span class="stat-num">${s.cacheStorage.count}</span> <span data-locale-text="statCaches">${t.statCaches}</span> <span class="stat-sub">(${total} <span data-locale-text="statEntries">${t.statEntries}</span>)</span>`);
       }
     }
 
     const tsEl = root.querySelector('#stat-ts');
     if (tsEl && s.toolScripts) {
       const count = Number.isInteger(s.toolScripts.count) ? s.toolScripts.count : 'N/A';
-      tsEl.innerHTML = `<span class="stat-num">${count}</span> <span data-locale-text="statScripts">${t.statScripts}</span>`;
+      setMarkup(tsEl, `<span class="stat-num">${count}</span> <span data-locale-text="statScripts">${t.statScripts}</span>`);
     }
 
     // HA version
@@ -1073,7 +1101,7 @@ class HAPurgeCache extends HTMLElement {
     } } catch (e) { readFailed(); return; }
     keys.sort((a, b) => parseFloat(b.sizeKB) - parseFloat(a.sizeKB));
 
-    container.innerHTML = keys.filter(k => !_PURGE_EXCLUSIONS.has(k.key)).map(k => `
+    const html = keys.filter(k => !_PURGE_EXCLUSIONS.has(k.key)).map(k => `
       <div class="key-row">
         <span class="key-name" title="${escapeValue(k.key)}">${escapeValue(k.key.length > 40 ? k.key.substring(0, 37) + '...' : k.key)}</span>
         <span class="key-size">${k.sizeKB} KB</span>
@@ -1081,6 +1109,9 @@ class HAPurgeCache extends HTMLElement {
       </div>
     `).join('');
 
+    if (container._renderedKeys === html && container.children.length === keys.filter(k => !_PURGE_EXCLUSIONS.has(k.key)).length) return;
+    container._renderedKeys = html;
+    container.innerHTML = html;
     container.querySelectorAll('.btn-danger[data-key]').forEach(btn => {
       btn.addEventListener('click', () => {
         const keyToDelete = btn.getAttribute('data-key');
@@ -1121,6 +1152,9 @@ class HAPurgeCache extends HTMLElement {
     if (this.isConnected && !this._browserBound) {
       window.addEventListener('online', this._contextEvent);
       window.addEventListener('offline', this._contextEvent);
+      window.addEventListener('storage', this._overviewEvent);
+      window.addEventListener('focus', this._overviewEvent);
+      document.addEventListener('visibilitychange', this._overviewEvent);
       this._browserBound = true;
     }
   }
@@ -1670,7 +1704,7 @@ ${createUiV3({ language: this._lang }).css}
           box-sizing: border-box;
           min-width: 0;
         }
-        .stat-label { font-size: 11px; font-weight: 600; text-transform: uppercase; color: var(--bento-text-secondary); letter-spacing: 0.5px; margin-bottom: 6px; word-break: break-word; }
+        .stat-label { font-size: 12px; font-weight: 600; color: var(--bento-text-secondary); letter-spacing: 0.5px; margin-bottom: 6px; word-break: break-word; }
         .stat-value { font-size: 14px; font-weight: 500; word-break: break-word; overflow: hidden; }
         .stat-num { font-size: 22px; font-weight: 700; color: var(--bento-primary); }
         .stat-sub { font-size: 12px; color: var(--bento-text-secondary); }
@@ -1694,6 +1728,7 @@ ${createUiV3({ language: this._lang }).css}
           border-radius: var(--bento-radius-sm);
           background: var(--bento-bg);
           cursor: pointer;
+          text-align: left;
           font-family: 'Inter', sans-serif;
           font-size: 13px;
           font-weight: 500;
@@ -1707,9 +1742,12 @@ ${createUiV3({ language: this._lang }).css}
         .action-btn:hover { border-color: var(--bento-primary); background: rgba(59, 130, 246, 0.04); }
         .action-btn .action-icon { font-size: 20px; flex-shrink: 0; }
         .action-btn .action-label { line-height: 1.3; word-break: break-word; overflow: hidden; }
-        .action-btn .action-desc { font-size: 11px; color: var(--bento-text-secondary); font-weight: 400; word-break: break-word; overflow: hidden; }
+        .action-btn .action-desc { font-size: 12px; color: var(--bento-text-secondary); font-weight: 400; word-break: break-word; overflow: hidden; }
 
-        .action-btn.danger { border-color: rgba(239, 68, 68, 0.3); }
+        .action-btn.danger { border-color: var(--bento-error, #dc2626); }
+        .action-group-title { margin: 8px 0 0; font-size: 14px; }
+        .help-details { margin-top: 20px; }
+        .help-details summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: 600; }
         .action-btn.danger:hover { border-color: var(--bento-error); background: rgba(239, 68, 68, 0.04); }
 
         .action-btn.primary { border-color: var(--bento-primary); background: rgba(59, 130, 246, 0.06); }
@@ -1821,6 +1859,7 @@ ${createUiV3({ language: this._lang }).css}
         .tabs::-webkit-scrollbar-thumb, .tab-bar::-webkit-scrollbar-thumb { background: var(--bento-border, #E2E8F0); border-radius: 4px; }
 @media (max-width: 768px) {
           .cache-grid { grid-template-columns: 1fr; gap: 12px; }
+          .cache-col:nth-child(2) { order: -1; }
         }
         @media (max-width: 600px) {
           .cache-grid { grid-template-columns: 1fr; gap: 10px; }
@@ -1837,7 +1876,7 @@ ${createUiV3({ language: this._lang }).css}
         @media (max-width: 360px) {
           .stats-grid { grid-template-columns: 1fr; gap: 6px; }
           .stat-card { padding: 8px 6px; }
-          .action-btn { padding: 10px 12px; font-size: 11px; gap: 6px; }
+          .action-btn { padding: 10px 12px; font-size: 13px; gap: 6px; }
           .action-btn .action-icon { font-size: 18px; }
         }
 
@@ -1940,22 +1979,6 @@ ${createUiV3({ language: this._lang }).css}
       <div class="card">
         <h2>\u{1F9F9} <span class="card-title" ${this._config?.title ? '' : 'data-locale-text="title"'}>${this._esc(this._config?.title || t.title)}</span> <span class="ha-ver">HA <span id="ha-version">...</span></span></h2>
         <div class="subtitle" data-locale-text="subtitle">${t.subtitle}</div>
-        <div style="background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.25);border-radius:10px;padding:12px 14px;margin:8px 0;font-size:12px;line-height:1.6;color:var(--bento-text,#1e293b)">
-          <strong data-locale-text="warningTitle">${t.warningTitle}</strong> <span data-locale-rich="warningText">${t.warningText}</span>
-        </div>
-
-        <div class="tip-banner" id="tip-banner">
-          <button class="tip-dismiss" id="tip-dismiss" aria-label="${t.tipDismiss}" data-locale-aria="tipDismiss">\u2715</button>
-          <div class="tip-banner-title" data-locale-text="tipTitle">${t.tipTitle}</div>
-          <ul>
-            <li data-locale-rich="tip1">${t.tip1}</li>
-            <li data-locale-rich="tip2">${t.tip2}</li>
-            <li data-locale-rich="tip3">${t.tip3}</li>
-            <li data-locale-rich="tip4">${t.tip4}</li>
-            <li data-locale-rich="tip5">${t.tip5}</li>
-            <li data-locale-rich="tip6">${t.tip6}</li>
-          </ul>
-        </div>
 
         <div class="cache-grid">
           <div class="cache-col">
@@ -1993,18 +2016,12 @@ ${createUiV3({ language: this._lang }).css}
 
           <div class="cache-col">
             <div class="actions-grid">
-              <button class="action-btn" id="btn-purge-ls" aria-label="${t.btnPurgeLS}" data-locale-aria="btnPurgeLS">
-                <span class="action-icon">\u{1F5D1}\uFE0F</span>
+              <h3 class="action-group-title" data-locale-text="safeGroup">${t.safeGroup}</h3>
+              <button class="action-btn primary" id="btn-purge-caches" aria-label="${t.btnPurgeCaches}" data-locale-aria="btnPurgeCaches">
+                <span class="action-icon">\u{1F9F9}</span>
                 <div>
-                  <div class="action-label" data-locale-text="btnPurgeLS">${t.btnPurgeLS}</div>
-                  <div class="action-desc" data-locale-text="btnPurgeLSDesc">${t.btnPurgeLSDesc}</div>
-                </div>
-              </button>
-              <button class="action-btn" id="btn-purge-ss" aria-label="${t.btnPurgeSS}" data-locale-aria="btnPurgeSS">
-                <span class="action-icon">\u{1F4CB}</span>
-                <div>
-                  <div class="action-label" data-locale-text="btnPurgeSS">${t.btnPurgeSS}</div>
-                  <div class="action-desc" data-locale-text="btnPurgeSSDesc">${t.btnPurgeSSDesc}</div>
+                  <div class="action-label" data-locale-text="btnPurgeCaches">${t.btnPurgeCaches}</div>
+                  <div class="action-desc" data-locale-text="btnPurgeCachesDesc">${t.btnPurgeCachesDesc}</div>
                 </div>
               </button>
               <button class="action-btn" id="btn-purge-sw" aria-label="${t.btnPurgeSW}" data-locale-aria="btnPurgeSW">
@@ -2028,11 +2045,26 @@ ${createUiV3({ language: this._lang }).css}
                   <div class="action-desc" data-locale-text="btnReloadToolsDesc">${t.btnReloadToolsDesc}</div>
                 </div>
               </button>
-              <button class="action-btn primary" id="btn-purge-caches" aria-label="${t.btnPurgeCaches}" data-locale-aria="btnPurgeCaches">
-                <span class="action-icon">\u{1F9F9}</span>
+              <button class="action-btn" id="btn-hard-reload" aria-label="${t.btnHardReload}" data-locale-aria="btnHardReload">
+                <span class="action-icon">\u26A1</span>
                 <div>
-                  <div class="action-label" data-locale-text="btnPurgeCaches">${t.btnPurgeCaches}</div>
-                  <div class="action-desc" data-locale-text="btnPurgeCachesDesc">${t.btnPurgeCachesDesc}</div>
+                  <div class="action-label" data-locale-text="btnHardReload">${t.btnHardReload}</div>
+                  <div class="action-desc" data-locale-text="btnHardReloadDesc">${t.btnHardReloadDesc}</div>
+                </div>
+              </button>
+              <h3 class="action-group-title" data-locale-text="dangerGroup">${t.dangerGroup}</h3>
+              <button class="action-btn danger" id="btn-purge-ls" aria-label="${t.btnPurgeLS}" data-locale-aria="btnPurgeLS">
+                <span class="action-icon">\u{1F5D1}\uFE0F</span>
+                <div>
+                  <div class="action-label" data-locale-text="btnPurgeLS">${t.btnPurgeLS}</div>
+                  <div class="action-desc" data-locale-text="btnPurgeLSDesc">${t.btnPurgeLSDesc}</div>
+                </div>
+              </button>
+              <button class="action-btn danger" id="btn-purge-ss" aria-label="${t.btnPurgeSS}" data-locale-aria="btnPurgeSS">
+                <span class="action-icon">\u{1F4CB}</span>
+                <div>
+                  <div class="action-label" data-locale-text="btnPurgeSS">${t.btnPurgeSS}</div>
+                  <div class="action-desc" data-locale-text="btnPurgeSSDesc">${t.btnPurgeSSDesc}</div>
                 </div>
               </button>
               <button class="action-btn danger" id="btn-purge-all" aria-label="${t.btnPurgeAll}" data-locale-aria="btnPurgeAll">
@@ -2040,13 +2072,6 @@ ${createUiV3({ language: this._lang }).css}
                 <div>
                   <div class="action-label" data-locale-text="btnPurgeAll">${t.btnPurgeAll}</div>
                   <div class="action-desc" data-locale-text="btnPurgeAllDesc">${t.btnPurgeAllDesc}</div>
-                </div>
-              </button>
-              <button class="action-btn primary" id="btn-hard-reload" aria-label="${t.btnHardReload}" data-locale-aria="btnHardReload">
-                <span class="action-icon">\u26A1</span>
-                <div>
-                  <div class="action-label" data-locale-text="btnHardReload">${t.btnHardReload}</div>
-                  <div class="action-desc" data-locale-text="btnHardReloadDesc">${t.btnHardReloadDesc}</div>
                 </div>
               </button>
             </div>
@@ -2060,6 +2085,27 @@ ${createUiV3({ language: this._lang }).css}
             </div>
           </div>
         </div>
+
+        <details class="help-details" id="help-details" ${((this._config?.show_help ?? this._config?.show_tips) !== false) ? "" : "hidden"}>
+          <summary data-locale-text="helpSummary">${t.helpSummary}</summary>
+        <div style="background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.25);border-radius:10px;padding:12px 14px;margin:8px 0;font-size:12px;line-height:1.6;color:var(--bento-text,#1e293b)">
+          <strong data-locale-text="warningTitle">${t.warningTitle}</strong> <span data-locale-rich="warningText">${t.warningText}</span>
+        </div>
+
+        <div class="tip-banner" id="tip-banner">
+          <button class="tip-dismiss" id="tip-dismiss" aria-label="${t.tipDismiss}" data-locale-aria="tipDismiss">\u2715</button>
+          <div class="tip-banner-title" data-locale-text="tipTitle">${t.tipTitle}</div>
+          <ul>
+            <li data-locale-rich="tip1">${t.tip1}</li>
+            <li data-locale-rich="tip2">${t.tip2}</li>
+            <li data-locale-rich="tip3">${t.tip3}</li>
+            <li data-locale-rich="tip4">${t.tip4}</li>
+            <li data-locale-rich="tip5">${t.tip5}</li>
+            <li data-locale-rich="tip6">${t.tip6}</li>
+          </ul>
+        </div>
+
+        </details>
 
         <div class="confirm-overlay" id="confirm-overlay">
           <div class="confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-msg">
@@ -2077,6 +2123,14 @@ ${createUiV3({ language: this._lang }).css}
     `
 
     _bindLocalSupportDismiss(this.shadowRoot);
+    const help = this.shadowRoot.querySelector('#help-details');
+    const helpKey = 'purge-cache-help-open-v1';
+    try {
+      const saved = localStorage.getItem(helpKey);
+      const narrow = window.matchMedia?.('(max-width: 499px)').matches;
+      help.open = !narrow && saved !== '0';
+    } catch (_) { help.open = false; }
+    help.addEventListener('click', event => { if (event.target.closest('summary')) { try { localStorage.setItem(helpKey, help.open ? '0' : '1'); } catch (_) {} } });
     // Tip banner dismiss
     const tipBanner = this.shadowRoot.querySelector('#tip-banner');
     const tipVersion = 'purge-cache-tips-v1.0.0';
@@ -2143,6 +2197,9 @@ ${createUiV3({ language: this._lang }).css}
     this._connectionBound = false; this._boundConnection = null;
     window.removeEventListener('online', this._contextEvent);
     window.removeEventListener('offline', this._contextEvent);
+    window.removeEventListener('storage', this._overviewEvent);
+    window.removeEventListener('focus', this._overviewEvent);
+    document.removeEventListener('visibilitychange', this._overviewEvent);
     this._browserBound = false;
   }
 
@@ -2184,6 +2241,10 @@ class HaPurgeCacheEditor extends HTMLElement {
       field.value = next;
       if (selection) field.setSelectionRange(...selection);
     }
+    this.shadowRoot.getElementById('cf_show_help').checked = (this._config.show_help ?? this._config.show_tips) !== false;
+    this.shadowRoot.getElementById('cf_show_help_label').textContent = this._lang === 'pl' ? 'Pokaż pomoc' : 'Show help';
+    this.shadowRoot.getElementById('cf_show_support').checked = this._config.show_support !== false;
+    this.shadowRoot.getElementById('cf_show_support_label').textContent = this._lang === 'pl' ? 'Pokaż opcjonalne wsparcie administratorowi' : 'Show optional support to administrators';
     this.shadowRoot.getElementById('cf_inspect_cache_entries').checked = this._config.inspect_cache_entries !== false;
     this.shadowRoot.getElementById('cf_inspect_label').textContent = this._lang === 'pl' ? 'Sprawdzaj liczbę wpisów w cache' : 'Inspect cache entry counts';
     this.shadowRoot.getElementById('cf_inspect_hint').textContent = this._lang === 'pl' ? 'Kontrola otwiera istniejące cache. Cache usunięty równolegle może zostać utworzony ponownie. Wyłącz, aby odczytywać wyłącznie liczbę cache.' : 'Inspection opens existing caches. A cache deleted concurrently may be created again. Turn off to read cache counts only.';
@@ -2208,9 +2269,12 @@ class HaPurgeCacheEditor extends HTMLElement {
               <input type="text" id="cf_title" value="${_esc(this._config?.title ?? 'Purge Cache')}"
                 style="width:100%;padding:8px 12px;border:1px solid var(--divider-color,#e2e8f0);border-radius:8px;background:var(--card-background-color,#fff);color:var(--primary-text-color,#1e293b);font-size:14px;box-sizing:border-box;">
             </div>
+      <label style="display:flex;gap:8px;align-items:center;min-height:44px;font-size:13px"><input id="cf_show_help" type="checkbox"><span id="cf_show_help_label"></span></label>
+      <label style="display:flex;gap:8px;align-items:center;min-height:44px;font-size:13px"><input id="cf_show_support" type="checkbox"><span id="cf_show_support_label"></span></label>
       <label style="display:flex;gap:8px;align-items:center;min-height:44px;font-size:13px"><input id="cf_inspect_cache_entries" aria-describedby="cf_inspect_hint" type="checkbox" style="width:44px;height:44px" ${this._config.inspect_cache_entries !== false ? 'checked' : ''}><span id="cf_inspect_label">${this._lang === 'pl' ? 'Sprawdzaj liczbę wpisów w cache' : 'Inspect cache entry counts'}</span></label>
       <p id="cf_inspect_hint" style="font-size:12px;line-height:1.5">${this._lang === 'pl' ? 'Kontrola otwiera istniejące cache. Cache usunięty równolegle może zostać utworzony ponownie. Wyłącz, aby odczytywać wyłącznie liczbę cache.' : 'Inspection opens existing caches. A cache deleted concurrently may be created again. Turn off to read cache counts only.'}</p>
     `;
+        for (const key of ['show_help', 'show_support']) this.shadowRoot.getElementById('cf_' + key).addEventListener('change', event => { this._config = {...this._config, [key]: event.target.checked}; this._dispatch(); });
         this.shadowRoot.querySelector('#cf_inspect_cache_entries').addEventListener('change', event => { this._config = {...this._config, inspect_cache_entries:event.target.checked}; this._dispatch(); });
         const f_title = this.shadowRoot.querySelector('#cf_title');
         if (f_title) f_title.addEventListener('input', (e) => {
