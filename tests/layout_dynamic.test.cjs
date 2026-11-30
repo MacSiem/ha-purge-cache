@@ -28,8 +28,11 @@ test('storage and normal HA refresh update counts without replacing controls or 
   assert.equal(root.getElementById('btn-purge-ls'),button); assert.equal(root.querySelector('#stat-ls .stat-num'),number);
   assert.equal(root.activeElement,cancel); assert.equal(root.getElementById('confirm-overlay').style.display,'flex');
   assert.equal(Number(number.textContent),w.localStorage.length);
+  cancel.click(); const keyButton=root.querySelector('button[data-key=synthetic]'); keyButton.focus();
+  w.localStorage.setItem('new-key','value'); w.dispatchEvent(new w.StorageEvent('storage')); await tick();
+  assert.equal(root.querySelector('button[data-key=synthetic]'),keyButton); assert.equal(root.activeElement,keyButton);
   for(let i=0;i<4;i++) card.hass={...card._hass,states:{i}};
-  assert.equal(root.activeElement,cancel); card.remove(); const count=number.textContent;
+  assert.equal(root.activeElement,keyButton); card.remove(); const count=number.textContent;
   w.localStorage.setItem('another','test'); w.dispatchEvent(new w.StorageEvent('storage')); await tick(); assert.equal(number.textContent,count);
   f.dom.window.close();
 });
