@@ -82,7 +82,7 @@ inspect_cache_entries: false
 
 `inspect_cache_entries` defaults to `true` and counts entries by opening existing caches. A cache removed concurrently can be recreated by that inspection. Set it to `false` to read cache counts only. Deletion results never open caches to count their entries. This option is also available in the visual editor.
 
-`show_help` controls the help section; the older `show_tips` option is honored when `show_help` is absent. Help starts collapsed on narrow screens and its expanded state is remembered on wide screens. The visual editor exposes these options.
+`show_help` controls the help section; the older `show_tips` option is honored when `show_help` is absent. Help starts collapsed on narrow screens; an explicit expanded or collapsed choice is remembered across visits on every screen size. The visual editor exposes these options.
 
 `title` is shown literally and wraps within the card. `show_support: false` hides the optional administrator-only support link. You can also dismiss the instructions and support link in the card; dismissal persists when browser storage is available.
 

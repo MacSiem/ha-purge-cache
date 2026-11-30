@@ -1,4 +1,4 @@
-/* HA Tools split — ha-purge-cache v4.3.0 (proposed) — single-tool standalone repo */
+/* HA Tools split — ha-purge-cache v4.3.0 — single-tool standalone repo */
 (function() {
 'use strict';
 
@@ -592,6 +592,8 @@ class HAPurgeCache extends HTMLElement {
     this._browserBound = false;
     this._contextEvent = () => this._invalidate();
     this._overviewEvent = () => { if (!document.hidden) this._collectStats(); };
+    this._visibilityEvent = () => { this._syncOverviewTimer(); this._overviewEvent(); };
+    this._overviewTimer = null;
     this._lastOverview = 0;
   }
 
@@ -838,6 +840,13 @@ class HAPurgeCache extends HTMLElement {
     if (!this._rendered) this._render();
     this._refreshActionControls();
     this._collectStats();
+    this._syncOverviewTimer();
+  }
+
+  _syncOverviewTimer() {
+    if (this._overviewTimer !== null) clearInterval(this._overviewTimer);
+    this._overviewTimer = null;
+    if (this.isConnected && !document.hidden) this._overviewTimer = setInterval(() => this._overviewEvent(), 15000);
   }
 
   _collectStats() {
@@ -998,6 +1007,7 @@ class HAPurgeCache extends HTMLElement {
     if (!root) return;
 
     const setMarkup = (node, html) => {
+      if (node._overviewHtml === html && node._overviewRendered === node.innerHTML) return;
       const template = document.createElement('template');
       template.innerHTML = html;
       const patch = (oldNode, newNode) => {
@@ -1017,6 +1027,8 @@ class HAPurgeCache extends HTMLElement {
         if (!node.childNodes[i]) node.append(wrapper.childNodes[i].cloneNode(true));
         else patch(node.childNodes[i], wrapper.childNodes[i]);
       }
+      node._overviewHtml = html;
+      node._overviewRendered = node.innerHTML;
     };
     const t = this._t;
     const s = this._stats;
@@ -1129,9 +1141,17 @@ class HAPurgeCache extends HTMLElement {
           this._confirm(this._t.confirmKey(key), () => this._runSelected('deleteKey', ['localStorage'], key), key);
         });
         container.append(fresh);
+        existing.set(key, fresh);
       }
     }
     for (const [key, row] of existing) if (!wanted.has(key)) row.remove();
+    const active = this.shadowRoot.activeElement;
+    const ordered = keys.filter(k => !_PURGE_EXCLUSIONS.has(k.key));
+    ordered.forEach((entry, index) => {
+      const row = existing.get(entry.key);
+      if (row && container.children[index] !== row) container.insertBefore(row, container.children[index] || null);
+    });
+    if (active?.isConnected && this.shadowRoot.activeElement !== active) active.focus({preventScroll: true});
   }
 
   _authorized() {
@@ -1168,7 +1188,7 @@ class HAPurgeCache extends HTMLElement {
       window.addEventListener('offline', this._contextEvent);
       window.addEventListener('storage', this._overviewEvent);
       window.addEventListener('focus', this._overviewEvent);
-      document.addEventListener('visibilitychange', this._overviewEvent);
+      document.addEventListener('visibilitychange', this._visibilityEvent);
       this._browserBound = true;
     }
   }
@@ -2142,9 +2162,14 @@ ${createUiV3({ language: this._lang }).css}
     try {
       const saved = localStorage.getItem(helpKey);
       const narrow = window.matchMedia?.('(max-width: 499px)').matches;
-      help.open = !narrow && saved !== '0';
+      help.open = saved === '1' || (saved === null && !narrow);
     } catch (_) { help.open = false; }
-    help.addEventListener('click', event => { if (event.target.closest('summary')) { try { localStorage.setItem(helpKey, help.open ? '0' : '1'); } catch (_) {} } });
+    let lastHelpState = help.open;
+    help.addEventListener('toggle', () => {
+      if (help.open === lastHelpState) return;
+      lastHelpState = help.open;
+      try { localStorage.setItem(helpKey, help.open ? '1' : '0'); } catch (_) {}
+    });
     // Tip banner dismiss
     const tipBanner = this.shadowRoot.querySelector('#tip-banner');
     const tipVersion = 'purge-cache-tips-v1.0.0';
@@ -2205,6 +2230,8 @@ ${createUiV3({ language: this._lang }).css}
   }
 
   disconnectedCallback() {
+    if (this._overviewTimer !== null) clearInterval(this._overviewTimer);
+    this._overviewTimer = null;
     this._invalidate();
     this._boundConnection?.removeEventListener?.('ready', this._contextEvent);
     this._boundConnection?.removeEventListener?.('disconnected', this._contextEvent);
@@ -2213,7 +2240,7 @@ ${createUiV3({ language: this._lang }).css}
     window.removeEventListener('offline', this._contextEvent);
     window.removeEventListener('storage', this._overviewEvent);
     window.removeEventListener('focus', this._overviewEvent);
-    document.removeEventListener('visibilitychange', this._overviewEvent);
+    document.removeEventListener('visibilitychange', this._visibilityEvent);
     this._browserBound = false;
   }
 
