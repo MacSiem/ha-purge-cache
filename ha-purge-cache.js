@@ -1369,6 +1369,11 @@ class HAPurgeCache extends HTMLElement {
     }
     // New entries are independent observed survivors, never attributed removals.
     row.newEntries = after.names.filter(name => !before.names.includes(name)).length;
+    if (row.before === 0) {
+      row.status = row.newEntries ? 'unconfirmed' : 'no_data';
+      row.reason = row.newEntries ? 'concurrent_add' : 'empty_scope';
+      return row;
+    }
     const incomplete = row.failed > 0 || row.unknown > 0 || row.newEntries > 0 || outcomes.has(key) && outcomes.get(key) === 'untouched';
     row.status = !incomplete ? 'success' : row.removed > 0 ? 'partial' : row.failed > 0 ? 'error' : 'unconfirmed';
     if (incomplete) row.reason = 'incomplete';
@@ -1509,14 +1514,14 @@ class HAPurgeCache extends HTMLElement {
         components.push(row);
       }
       if (!this._current(token)) return null;
-      const allSuccess = components.every(row => row.status === 'success');
-      const status = allSuccess ? 'success' : components.every(row => row.status === 'no_data') ? 'no_data' : components.some(row => row.status === 'success' || row.status === 'partial') ? 'partial' : components.some(row => row.status === 'error') ? 'error' : 'unconfirmed';
+      const allEmpty = components.every(row => row.status === 'no_data');
+      const allComplete = components.every(row => row.status === 'success' || row.status === 'no_data');
+      const status = allEmpty ? 'no_data' : allComplete ? 'success' : components.some(row => row.status === 'success' || row.status === 'partial') ? 'partial' : components.some(row => row.status === 'error') ? 'error' : 'unconfirmed';
       this._actionResult = { action, status, components, epoch: token.epoch,
         httpCache: { status: 'unconfirmed', before: null, after: null, removed: null, reason: 'not_verifiable_by_browser_js' } };
       for (const row of components) this._applySelectedReadback(row, key);
       this._renderResult();
-      const resultReady = allSuccess || status === 'no_data';
-      this._addLog(resultReady ? (this._lang === 'pl' ? 'Wynik akcji jest gotowy do przeglądu.' : 'Action result is ready for review.') : (this._lang === 'pl' ? 'Błąd akcji: wynik niedostępny lub niepełny.' : 'Action error: result unavailable or incomplete.'), resultReady ? 'info' : 'error');
+      this._addLog(allComplete ? (this._lang === 'pl' ? 'Wynik akcji jest gotowy do przeglądu.' : 'Action result is ready for review.') : (this._lang === 'pl' ? 'Błąd akcji: wynik niedostępny lub niepełny.' : 'Action error: result unavailable or incomplete.'), allComplete ? 'info' : 'error');
       if (key != null) {
         const button = [...this.shadowRoot.querySelectorAll('button[data-key]')].find(node => node.dataset.key === key);
         if (components[0]?.removed === 1) button?.closest('.key-row')?.remove();
@@ -1562,6 +1567,9 @@ class HAPurgeCache extends HTMLElement {
       ? { before: 'Przed', after: 'Po', removed: 'Usunięte', failed: 'Nieusunięte', unknown: 'Nieznane', untouched: 'Wyłączone z usuwania (odczytane)', refetched: 'Pobrane ponownie', keys: 'klucze', caches: 'cache', registrations: 'rejestracje', refetches: 'skrypty' }
       : { before: 'Before', after: 'After', removed: 'Removed', failed: 'Failed', unknown: 'Unknown', untouched: 'Excluded (observed)', refetched: 'Refetched', keys: 'keys', caches: 'caches', registrations: 'registrations', refetches: 'scripts' };
     const count = value => value == null ? (pl ? 'nieznane' : 'unknown') : String(value);
+    const emptyMessages = pl
+      ? { empty_scope: 'Brak elementów do usunięcia w wybranym magazynie.', no_scripts_found: 'Nie znaleziono pasujących skryptów HACS. Niczego nie pobrano.' }
+      : { empty_scope: 'There was nothing to remove from the selected store.', no_scripts_found: 'No eligible HACS scripts were found. Nothing was fetched.' };
     container.innerHTML = `<h3>${pl ? 'Wynik wybranej akcji' : 'Selected action result'}</h3>${ui.statusHtml(this._actionResult.status)}` + this._actionResult.components.map(row => {
       const measured = value => Number.isSafeInteger(value) && value >= 0;
       const scale = Math.max(1, ...[row.before, row.after].filter(measured));
@@ -1576,7 +1584,7 @@ class HAPurgeCache extends HTMLElement {
       return `<section class="purge-component"><h4>${this._esc(row.store)} · ${labels[row.unit]}</h4>${ui.statusHtml(row.status)}<div class="comparison">${comparison}</div><dl>${fields.map(field => `<div><dt>${labels[field]}</dt><dd>${count(row[field])}</dd></div>`).join('')}</dl>` +
         (row.removedNames.length ? `<p>${labels.removed}: ${row.removedNames.map(name => `<code>${this._esc(name)}</code>`).join(', ')}</p>` : '') +
         (row.failedNames.length ? `<p>${labels.failed}: ${row.failedNames.map(name => `<code>${this._esc(name)}</code>`).join(', ')}</p>` : '') +
-        (row.status === 'no_data' ? `<p>${pl ? 'Nie znaleziono pasujących skryptów HACS. Niczego nie pobrano.' : 'No eligible HACS scripts were found. Nothing was fetched.'}</p>` : '') +
+        (row.status === 'no_data' && emptyMessages[row.reason] ? `<p>${emptyMessages[row.reason]}</p>` : '') +
         (row.store === 'toolScripts' ? `<p>${pl ? 'Pobranie nie oznacza wykonania skryptów.' : 'Refetch does not execute scripts.'}</p>` : '') +
         (row.store === 'serviceWorkers' ? `<p>${pl ? 'Usunięcie rejestracji nie kończy kontroli aktywnej strony; po przeglądzie wyniku potwierdź przeładowanie.' : 'Unregistration does not stop control of the active page; review the result before confirming reload.'}</p>` : '') +
         (row.store === 'cacheStorage' ? `<p>${pl ? 'Liczba wpisów cache: nieznana (nie odczytano).' : 'Cache entry counts: unknown (not read).'}</p>` : '') +

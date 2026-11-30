@@ -98,8 +98,53 @@ for (const denied of [false, true]) test(`measured empty storage differs from de
   if (denied) Object.defineProperty(f.w, 'sessionStorage', { get() { throw Error('SECRET'); }, configurable: true });
   await f.card._purgeSessionStorage(); const row = selected(f.card, 'sessionStorage');
   assert.equal(row.before, denied ? null : 0); assert.equal(row.after, denied ? null : 0);
-  assert.equal(row.removed, denied ? null : 0); assert.equal(row.status, denied ? 'unconfirmed' : 'success');
+  assert.equal(row.removed, denied ? null : 0); assert.equal(row.status, denied ? 'unconfirmed' : 'no_data');
+  if (!denied) {
+   assert.match(f.root.querySelector('#purge-result').textContent, /Brak danych/);
+   assert.match(f.root.querySelector('.purge-component').textContent, /Brak elementów do usunięcia/);
+   assert.doesNotMatch(f.root.querySelector('.purge-component').textContent, /HACS/);
+  }
   assert.doesNotMatch(JSON.stringify(f.card._actionResult), /SECRET/);
+ } finally { f.dom.window.close(); }
+});
+
+test('full reset finishes when each store was cleared or verified empty', async () => {
+ const f = await setup(); try {
+  f.w.localStorage.setItem('ha-purge-cache-support-dismissed', '1');
+  f.w.sessionStorage.setItem('fixture', 'discard');
+  cacheFixture(f.w, []);
+  Object.defineProperty(f.w.navigator, 'serviceWorker', { value: { getRegistrations: async () => [] } });
+  Object.defineProperty(f.w.performance, 'getEntriesByType', { value: () => [] });
+  const result = await f.card._purgeAll();
+  assert.equal(result.status, 'success');
+  assert.deepEqual(plain(result.components.map(row => row.status)), ['no_data', 'success', 'no_data', 'no_data', 'no_data']);
+  assert.equal(selected(f.card, 'localStorage').untouchedAfter, 1);
+  assert.equal(f.w.localStorage.getItem('ha-purge-cache-support-dismissed'), '1');
+  assert.equal(f.root.querySelector('#btn-hard-reload').disabled, false);
+  assert.equal(f.card._reloadTimer, null);
+ } finally { f.dom.window.close(); }
+});
+
+for (const readback of ['concurrent', 'denied']) test(`empty cache stays unconfirmed if readback is ${readback}`, async () => {
+ const f = await setup(); try {
+  let reads = 0;
+  let deletes = 0;
+  f.w.caches = {
+   keys: async () => {
+    if (++reads === 1) return [];
+    if (readback === 'denied') throw Error('PRIVATE');
+    return ['concurrent'];
+   },
+   delete: async () => { deletes++; },
+  };
+  await f.card._purgeCacheStorage();
+  const row = selected(f.card, 'cacheStorage');
+  assert.equal(row.status, 'unconfirmed');
+  assert.equal(row.reason, readback === 'concurrent' ? 'concurrent_add' : 'readback_unavailable');
+  assert.equal(row.after, readback === 'concurrent' ? 1 : null);
+  assert.equal(deletes, 0);
+  assert.equal(f.root.querySelector('#btn-hard-reload').disabled, true);
+  assert.doesNotMatch(JSON.stringify(f.card._actionResult), /PRIVATE/);
  } finally { f.dom.window.close(); }
 });
 
