@@ -1111,13 +1111,27 @@ class HAPurgeCache extends HTMLElement {
 
     if (container._renderedKeys === html && container.children.length === keys.filter(k => !_PURGE_EXCLUSIONS.has(k.key)).length) return;
     container._renderedKeys = html;
-    container.innerHTML = html;
-    container.querySelectorAll('.btn-danger[data-key]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const keyToDelete = btn.getAttribute('data-key');
-        this._confirm(this._t.confirmKey(keyToDelete), () => this._runSelected('deleteKey', ['localStorage'], keyToDelete), keyToDelete);
-      });
-    });
+    const template = document.createElement('template');
+    template.innerHTML = html;
+    for (const child of [...container.children]) if (!child.classList.contains('key-row')) child.remove();
+    const existing = new Map([...container.querySelectorAll('.key-row')].map(row => [row.querySelector('button[data-key]')?.dataset.key, row]));
+    const wanted = new Set();
+    for (const fresh of [...template.content.children]) {
+      const freshButton = fresh.querySelector('button[data-key]');
+      const key = freshButton.dataset.key;
+      wanted.add(key);
+      const row = existing.get(key);
+      if (row) {
+        const size = row.querySelector('.key-size');
+        if (size.textContent !== fresh.querySelector('.key-size').textContent) size.textContent = fresh.querySelector('.key-size').textContent;
+      } else {
+        freshButton.addEventListener('click', () => {
+          this._confirm(this._t.confirmKey(key), () => this._runSelected('deleteKey', ['localStorage'], key), key);
+        });
+        container.append(fresh);
+      }
+    }
+    for (const [key, row] of existing) if (!wanted.has(key)) row.remove();
   }
 
   _authorized() {
