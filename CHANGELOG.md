@@ -1,6 +1,6 @@
 # Changelog — Purge Cache
 
-## 4.3.0
+## 4.3.0 (2026-11-30)
 
 - Group actions by effect and emphasize operations that remove browser data.
 - Put optional help after actions, add `show_help` with legacy `show_tips` compatibility, and preserve the help preference.
