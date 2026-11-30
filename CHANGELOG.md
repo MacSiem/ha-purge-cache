@@ -4,7 +4,10 @@
 
 - Group actions by effect and emphasize operations that remove browser data.
 - Put optional help after actions, add `show_help` with legacy `show_tips` compatibility, and preserve the help preference.
-- Refresh browser counts in place on relevant activity while keeping confirmations and focus stable.
+- Refresh browser counts in place on relevant activity and when switching dashboard layouts. Preserve confirmation dialogs, focus and the position of neighboring cards.
+- Compare before and after counts on the same scale for each selected storage area when both measurements are available.
+- Report verified empty stores as No data. A combined action finishes successfully when all selected stores were either cleared or verified empty.
+- Keep storage labels, action descriptions and keyboard focus readable in narrow Sections and Masonry layouts.
 
 ## 4.2.0 (2026-10-13)
 
