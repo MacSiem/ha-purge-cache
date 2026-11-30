@@ -566,6 +566,7 @@ class HAPurgeCache extends HTMLElement {
     this._configSignature = signature;
     this._config = { ...(config || {}) };
     if (changed && this._rendered && this._hass) this._render();
+    if (changed && this.isConnected && this._hass) this._collectStats();
   }
   constructor() {
     super();
@@ -590,7 +591,7 @@ class HAPurgeCache extends HTMLElement {
     this._boundConnection = null;
     this._connectionBound = false;
     this._browserBound = false;
-    this._contextEvent = () => this._invalidate();
+    this._contextEvent = () => { this._invalidate(); this._collectStats(); };
     this._overviewEvent = () => { if (!document.hidden) this._collectStats(); };
     this._visibilityEvent = () => { this._syncOverviewTimer(); this._overviewEvent(); };
     this._overviewTimer = null;
@@ -850,18 +851,17 @@ class HAPurgeCache extends HTMLElement {
   }
 
   _collectStats() {
-    if (this._pendingStats.size || this._pendingEffects.size) return this._statsPromise || Promise.resolve();
     if (!this.isConnected || !this._authorized() || this._operationPromise) return Promise.resolve();
     if (this._statsPromise) {
       if (this._statsQueued) return this._statsQueued;
-      const queuedToken = this._token();
       const queued = this._statsPromise.then(() => {
         this._statsQueued = null;
-        return this._current(queuedToken) ? this._collectStats() : undefined;
+        return this._collectStats();
       });
       this._statsQueued = queued;
       return queued;
     }
+    if (this._pendingStats.size || this._pendingEffects.size) return Promise.resolve();
     this._lastOverview = Date.now();
     const token = this._token();
     const pending = this._readOverview(token).finally(() => {
@@ -869,6 +869,19 @@ class HAPurgeCache extends HTMLElement {
     });
     this._statsPromise = pending;
     return pending;
+  }
+
+  _readLocalStats() {
+    try {
+      let size = 0;
+      const count = localStorage.length;
+      if (count > _PURGE_LIMIT) throw new Error('bounded');
+      for (let i = 0; i < count; i++) {
+        const key = localStorage.key(i);
+        size += (key.length + (localStorage.getItem(key) || '').length) * 2;
+      }
+      return { count, sizeKB: (size / 1024).toFixed(1) };
+    } catch (_) { return { count: null, sizeKB: null, error: 'read_failed' }; }
   }
 
   async _readOverview(token) {
@@ -879,18 +892,7 @@ class HAPurgeCache extends HTMLElement {
     try {
 
     // localStorage
-    try {
-      let lsSize = 0;
-      let lsCount = localStorage.length;
-      if (lsCount > _PURGE_LIMIT) throw new Error('bounded');
-      for (let i = 0; i < lsCount; i++) {
-        const key = localStorage.key(i);
-        lsSize += (key.length + (localStorage.getItem(key) || '').length) * 2;
-      }
-      stats.localStorage = { count: lsCount, sizeKB: (lsSize / 1024).toFixed(1) };
-    } catch (e) {
-      stats.localStorage = { count: null, sizeKB: null, error: 'read_failed' };
-    }
+    stats.localStorage = this._readLocalStats();
 
     // sessionStorage
     try {
@@ -1007,6 +1009,7 @@ class HAPurgeCache extends HTMLElement {
     if (!root) return;
 
     const setMarkup = (node, html) => {
+      node.removeAttribute('data-selected-scope');
       if (node._overviewHtml === html && node._overviewRendered === node.innerHTML) return;
       const template = document.createElement('template');
       template.innerHTML = html;
@@ -1529,6 +1532,11 @@ class HAPurgeCache extends HTMLElement {
       return this._actionResult;
     }).finally(() => {
       if (this._operationPromise === operation) { this._operationPromise = null; this._operationDeadline = null; }
+      if (key != null && this._current(token)) {
+        this._stats.localStorage = this._readLocalStats();
+        this.shadowRoot.querySelector('#stat-ls')?.removeAttribute('data-selected-scope');
+        this._updateDisplay();
+      }
       this._refreshActionControls();
     });
     this._operationPromise = operation;
@@ -2020,6 +2028,7 @@ ${createUiV3({ language: this._lang }).css}
 
         .keys-header, .tip-banner .tip-dismiss { min-width: 44px; min-height: 44px; }
         .tip-banner-title { padding-right: 48px; }
+        @media (max-width: 360px) { .stats-grid { grid-template-columns: 1fr; } }
 
 </style>
 

@@ -344,7 +344,7 @@ for (const mode of ['partial', 'oversized', 'deadline', 'context']) test(`refetc
  } finally { f.dom.window.close(); }
 });
 
-test('reviewed reload dialog and selected scope translate both ways without losing focus', async () => {
+test('reviewed reload dialog and actual global count translate both ways without losing focus', async () => {
  const f = await setup(); try {
   f.w.localStorage.setItem('one', 'value');
   await f.card._runSelected('deleteKey', ['localStorage'], 'one');
@@ -356,7 +356,9 @@ test('reviewed reload dialog and selected scope translate both ways without losi
    f.card.hass = { ...f.card._hass, language };
    assert.equal(f.root.activeElement, cancel); assert.equal(f.card._pendingConfirm, callback);
    assert.equal(f.root.querySelector('#confirm-msg').textContent, f.card._reviewedReloadMessage());
-   assert.equal(scope.textContent, language === 'pl' ? 'Wybrany zakres: wynik poniżej' : 'Selected scope: result below');
+   assert.equal(Number(scope.querySelector('.stat-num').textContent), f.w.localStorage.length);
+   assert.match(scope.textContent, language === 'pl' ? /kluczy/ : /keys/);
+   assert.equal(f.card._actionResult.action, 'deleteKey');
   }
   cancel.click(); assert.equal(f.root.activeElement, reload); assert.equal(f.card._reloadTimer, null);
  } finally { f.dom.window.close(); }

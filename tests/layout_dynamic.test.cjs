@@ -86,3 +86,22 @@ test('result comparisons share a scale and do not invent bars for unknown measur
   }
   f.dom.window.close();
 });
+test('first hass and reconnect queue an overview while an earlier context read is pending', async () => {
+  const dom=new JSDOM('',{runScripts:'dangerously',url:'http://localhost/',pretendToBeVisual:true}); const w=dom.window;
+  let release, calls=0; Object.defineProperty(w.navigator,'serviceWorker',{value:{getRegistrations(){calls++;return calls===1?new Promise(r=>release=r):Promise.resolve([]);}}});
+  w.eval(code); const card=w.document.createElement('ha-purge-cache'); card.setConfig({inspect_cache_entries:false});
+  w.document.body.append(card); assert.ok(release); card.hass={user:{id:'u'},connection:{},states:{}};
+  card.setConfig({inspect_cache_entries:false,title:'late config'});
+  card._contextEvent(); card.remove(); w.document.body.append(card); card.remove(); w.document.body.append(card); release([]); await tick(); await tick(); assert.ok(card._stats.localStorage); assert.ok(card.shadowRoot.querySelector('#stat-ls .stat-num'));
+  card.remove(); w.localStorage.setItem('after-reconnect','x'); w.document.body.append(card); await tick();
+  assert.equal(Number(card.shadowRoot.querySelector('#stat-ls .stat-num').textContent),w.localStorage.length);
+  dom.window.close();
+});
+test('single-key cleanup immediately reads whole localStorage count without replacing focus or selected result', async () => {
+  const f=fixture(); await tick(); const {w,card,root}=f; w.localStorage.setItem('keep','v'); w.localStorage.setItem('delete','v'); await card._collectStats();
+  const button=root.querySelector('button[data-key=delete]'); button.focus(); button.click(); root.getElementById('confirm-ok').click(); await tick();
+  assert.equal(Number(root.querySelector('#stat-ls .stat-num').textContent),w.localStorage.length);
+  assert.equal(root.getElementById('stat-ls').hasAttribute('data-selected-scope'),false);
+  assert.equal(card._actionResult.action,'deleteKey'); assert.equal(root.activeElement,root.getElementById('keys-toggle'));
+  f.dom.window.close();
+});
