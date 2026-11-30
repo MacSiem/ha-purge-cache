@@ -17,8 +17,9 @@ storage area, review what was actually removed, and decide when to reload.
    login and localStorage/sessionStorage data. **Clear EVERYTHING** also removes
    localStorage and sessionStorage and refetches detected tool scripts.
 3. **Review the result.** Each selected area reports before, after, confirmed
-   removals, failures and unknown outcomes in its own units. Removed key/cache
-   names stay in the current card session; values are not included. Unselected
+   removals, failures and unknown outcomes in its own units. Where both counts
+   are available, a pair of bars compares them on a common scale for that area.
+   Removed key and cache names stay in the current card session. Unselected
    areas are explicitly marked as not checked.
 4. **Reload when ready.** Cleanup leaves its result visible. **Hard Reload** is a
    separate confirmed action. An incomplete or unconfirmed selected action
@@ -26,9 +27,9 @@ storage area, review what was actually removed, and decide when to reload.
 
 Success requires both the deletion acknowledgement and an independent readback.
 Partial results, failures and unknown outcomes remain distinct. Missing or denied
-browser APIs are unavailable, never a measured zero. A new entry created during
-cleanup is reported separately. The normal HTTP cache remains unconfirmed:
-browser JavaScript cannot verify that it was cleared.
+browser APIs are unavailable. A verified empty store shows **No data**. A new
+entry created during cleanup is reported separately. The normal HTTP cache
+remains unconfirmed because browser JavaScript cannot verify that it was cleared.
 
 Cleanup captures at most 512 entries per storage area, with identifiers up to
 2,048 characters. If a reliable bounded snapshot cannot be read, that area is not
@@ -41,6 +42,9 @@ cache APIs and preserves saved local/session data. Confirmation starts on Cancel
 Escape cancels, and Tab, Enter and Space work from the keyboard. Cleanup never
 runs merely because the card is opened or updated.
 
+Storage counts and results update in place. The localStorage list has its own
+scroll area, so changes to the number of keys keep the dashboard layout steady.
+
 All operations use the current browser and Home Assistant origin. Household
 members can maintain their own browser storage, including while HA is offline.
 Changing the active account, connection or card configuration discards private
@@ -49,13 +53,14 @@ changes HA server configuration, automations or history.
 
 ## Screenshots
 
-| Light | Dark |
-|---|---|
-| ![Main view, light theme](docs/screenshots/card-main-light.png) | ![Main view, dark theme](docs/screenshots/card-main-dark.png) |
+| Light, 320 px viewport | Light, 390 px viewport | Dark, 390 px viewport |
+|---|---|---|
+| ![Compact card at 320 pixels](docs/screenshots/card-320-light.png) | ![Main view in the light theme](docs/screenshots/card-main-light.png) | ![Main view in the dark theme](docs/screenshots/card-main-dark.png) |
 
-*Version 4.2.0 with synthetic browser data: cache-only cleanup removes two caches
-and one worker registration while keeping saved keys. Its measured result stays
-visible for review. Dark mode follows your Home Assistant theme.*
+![Partial cache cleanup result showing four caches before and one after](docs/screenshots/cache-result.png)
+
+Home Assistant 2026.11.3 with synthetic browser data. The partial result shows
+three confirmed removals and one cache that could not be removed.
 
 ## Installation
 
