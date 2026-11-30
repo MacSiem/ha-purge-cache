@@ -1,5 +1,11 @@
 # Changelog — Purge Cache
 
+## 4.3.0 (proposed)
+
+- Group actions by effect and emphasize operations that remove browser data.
+- Put optional help after actions, add `show_help` with legacy `show_tips` compatibility, and preserve the help preference.
+- Refresh browser counts in place on relevant activity while keeping confirmations and focus stable.
+
 ## 4.2.0 (2026-10-13)
 
 - Filter and deduplicate eligible HACS scripts before applying the refetch bound. Confirm completed response bodies even when Resource Timing stops recording; show No data for empty discovery.
