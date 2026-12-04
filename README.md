@@ -133,6 +133,11 @@ so the next normal reload uses the new copy.
 No. All actions are strictly browser-side; your configuration, automations
 and history are untouched.
 
+**Can I use it in automations?**
+No, and this is by design. Browser caches and storage live in each browser, not on
+the Home Assistant server, so the card adds no entities, actions or events. Open the
+card on the device or browser you want to clean.
+
 **Does this send data anywhere?**
 Storage keys and values are not uploaded. The card has no telemetry or CDN assets. Reload tool scripts only refetches detected JavaScript from your own HA origin with `cache: reload`, which replaces the browser's HTTP cache entry for that exact URL; it does not execute those copies.
 

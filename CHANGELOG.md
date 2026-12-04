@@ -1,7 +1,10 @@
 # Changelog — Purge Cache
 
-## 4.3.2 (2026-12-04)
+## 4.3.2 (Unreleased)
 
+- Result log lines (success, error and info) stay readable in light and dark themes.
+- The card shows once in the card picker even if the script is loaded twice, with a clearer description.
+- README: the card has no entities or actions by design, because caches live in each browser.
 - The card follows your Home Assistant theme: primary, success, warning and error colours and the body font come from the theme, in light and dark mode.
 - The card is a standard Home Assistant card (`ha-card`), and its title uses a Material icon instead of an emoji.
 - A new card's title follows your language; set `title` to keep your own.
