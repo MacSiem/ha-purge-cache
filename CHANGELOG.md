@@ -1,5 +1,13 @@
 # Changelog — Purge Cache
 
+## 4.3.2 (2026-12-04)
+
+- The card follows your Home Assistant theme: primary, success, warning and error colours and the body font come from the theme, in light and dark mode.
+- The card is a standard Home Assistant card (`ha-card`), and its title uses a Material icon instead of an emoji.
+- A new card's title follows your language; set `title` to keep your own.
+- Removed unused styles; the script is about 5 KB smaller.
+- README: how to add the resource to dashboards in YAML mode.
+
 ## 4.3.1 (2026-12-04)
 
 - Reload tool scripts now refreshes the browser's HTTP cache for the exact script URLs the dashboard loads, so a normal page reload picks up the new HACS version. Hard Reload reloads the page without adding a parameter to its address.

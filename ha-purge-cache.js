@@ -1,4 +1,4 @@
-/* HA Tools split — ha-purge-cache v4.3.1 (2026-12-04) — single-tool standalone repo */
+/* HA Tools split — ha-purge-cache v4.3.2 (2026-12-04) — single-tool standalone repo */
 (function() {
 'use strict';
 
@@ -118,7 +118,7 @@ const HA_PURGE_CACHE_BENTO_CSS = `
   --bento-trans-slow: 0.4s cubic-bezier(0.4, 0, 0.2, 1);
 
   /* Typography */
-  font-family: "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", system-ui, sans-serif;
+  font-family: var(--ha-font-family-body, var(--paper-font-body1_-_font-family, system-ui, sans-serif));
   font-feature-settings: "cv11" 1, "ss01" 1;
   letter-spacing: -0.01em;
   display: block;
@@ -138,10 +138,10 @@ const HA_PURGE_CACHE_BENTO_CSS = `
     --bento-text:           var(--primary-text-color,   #fafaf9);
     --bento-text-secondary: var(--secondary-text-color, #d6d3d1);
     --bento-text-muted:     var(--disabled-text-color,  #78716c);
-    --bento-primary:        #818cf8;
+    --bento-primary:        var(--primary-color, #818cf8);
     --bento-primary-2:      #a78bfa;
     --bento-primary-3:      #f472b6;
-    --bento-primary-light:  rgba(129, 140, 248, 0.12);
+    --bento-primary-light:  color-mix(in srgb, var(--primary-color, #818cf8) 12%, transparent);
     --bento-primary-glow:   rgba(129, 140, 248, 0.45);
     --bento-success: #34d399;
     --bento-success-light:  rgba(52, 211, 153, 0.12);
@@ -182,7 +182,7 @@ const HA_PURGE_CACHE_BENTO_CSS = `
   border-radius: var(--bento-radius-md);
   box-shadow: var(--bento-shadow-md);
   color: var(--bento-text);
-  font-family: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family: var(--ha-font-family-body, var(--paper-font-body1_-_font-family, system-ui, sans-serif));
   position: relative;
   transition: box-shadow var(--bento-trans), border-color var(--bento-trans);
 }
@@ -222,7 +222,7 @@ const HA_PURGE_CACHE_BENTO_CSS = `
   padding: 8px 16px !important;
   border: none !important; background: transparent !important; cursor: pointer !important;
   font-size: 13px !important; font-weight: 600 !important;
-  font-family: "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, system-ui, sans-serif !important;
+  font-family: var(--ha-font-family-body, var(--paper-font-body1_-_font-family, system-ui, sans-serif)) !important;
   color: var(--bento-text-secondary) !important;
   border-radius: var(--bento-radius-pill) !important;
   margin-bottom: 0 !important;
@@ -334,7 +334,7 @@ const HA_PURGE_CACHE_BENTO_CSS = `
   border-radius: var(--bento-radius-pill); padding: 6px 14px;
   font-size: 12px; color: var(--bento-text-secondary);
   cursor: pointer; font-weight: 600; transition: all var(--bento-trans);
-  font-family: "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, system-ui, sans-serif;
+  font-family: var(--ha-font-family-body, var(--paper-font-body1_-_font-family, system-ui, sans-serif));
 }
 .refresh-btn:hover {
   background: var(--bento-card); color: var(--bento-primary);
@@ -345,7 +345,7 @@ const HA_PURGE_CACHE_BENTO_CSS = `
   background: var(--bento-grad-primary); border: none;
   border-radius: var(--bento-radius-xs); padding: 8px 16px;
   font-size: 13px; color: #fff; cursor: pointer; font-weight: 600;
-  transition: all var(--bento-trans); font-family: "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, system-ui, sans-serif;
+  transition: all var(--bento-trans); font-family: var(--ha-font-family-body, var(--paper-font-body1_-_font-family, system-ui, sans-serif));
   letter-spacing: -0.005em;
   box-shadow: 0 4px 12px -2px var(--bento-primary-glow);
 }
@@ -358,7 +358,7 @@ const HA_PURGE_CACHE_BENTO_CSS = `
   background: var(--bento-grad-primary); color: #fff;
   border: none; border-radius: var(--bento-radius-sm);
   padding: 12px 20px; font-size: 14px; font-weight: 700;
-  cursor: pointer; font-family: "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, system-ui, sans-serif;
+  cursor: pointer; font-family: var(--ha-font-family-body, var(--paper-font-body1_-_font-family, system-ui, sans-serif));
   letter-spacing: -0.01em;
   transition: all var(--bento-trans);
   box-shadow: 0 4px 14px -2px var(--bento-primary-glow);
@@ -417,7 +417,7 @@ input, select, textarea {
   padding: 10px 14px; border: 1.5px solid var(--bento-border);
   border-radius: var(--bento-radius-xs);
   background: var(--bento-card); color: var(--bento-text);
-  font-size: 14px; font-family: "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, system-ui, sans-serif;
+  font-size: 14px; font-family: var(--ha-font-family-body, var(--paper-font-body1_-_font-family, system-ui, sans-serif));
   transition: all var(--bento-trans); outline: none;
   letter-spacing: -0.005em;
 }
@@ -557,7 +557,7 @@ class HAPurgeCache extends HTMLElement {
   // Omitting rows is the Home Assistant API contract for content-driven height.
   getGridOptions() { return { columns: 12, min_columns: 6 }; }
 
-  static getStubConfig() { return { type: 'custom:ha-purge-cache', title: 'Purge Cache' }; }
+  static getStubConfig() { return { type: 'custom:ha-purge-cache' }; }
   setConfig(config) {
     let signature;
     try { signature = JSON.stringify(config || {}); } catch (_) { signature = null; }
@@ -1643,68 +1643,30 @@ ${createUiV3({ language: this._lang }).css}
 .donate-section .donate-text { flex: 1; min-width: 240px; }
 .donate-section h3 {  margin: 0 0 6px; font-size: 16px; font-weight: 700; letter-spacing: -0.02em;  background: linear-gradient(135deg, #6366f1, #ec4899);  -webkit-background-clip: text; background-clip: text; color: transparent;}
 .donate-section p { margin: 0; font-size: 13px; line-height: 1.55; color: var(--bento-text-secondary, #57534e); letter-spacing: -0.005em; }
-.donate-buttons { display: flex; gap: 10px; flex-wrap: wrap; }
-.donate-btn {  display: inline-flex; align-items: center; gap: 6px; padding: 10px 18px;  border-radius: 12px; font-weight: 700; font-size: 13px; letter-spacing: -0.005em;  text-decoration: none; transition: transform 0.2s cubic-bezier(0.4,0,0.2,1), box-shadow 0.2s, filter 0.2s;  border: 1px solid transparent;}
-.donate-btn:hover { transform: translateY(-2px); filter: brightness(1.05); }
-.donate-btn.coffee {  background: linear-gradient(135deg, #FFDD00, #FFC700); color: #000;  box-shadow: 0 4px 14px -2px rgba(255, 221, 0, 0.4);}
-.donate-btn.coffee:hover { box-shadow: 0 8px 24px -4px rgba(255, 221, 0, 0.55); }
-.donate-btn.paypal {  background: linear-gradient(135deg, #0070ba, #005ea6); color: #fff;  box-shadow: 0 4px 14px -2px rgba(0, 112, 186, 0.45);}
-.donate-btn.paypal:hover { box-shadow: 0 8px 24px -4px rgba(0, 112, 186, 0.6); }
 :host(.bento-dark) .donate-section { background: linear-gradient(135deg, rgba(129,140,248,0.10), rgba(244,114,182,0.10)); border-color: rgba(129,140,248,0.25); }
 :host(.bento-dark) .donate-section h3 { background: linear-gradient(135deg, #a5b4fc, #f9a8d4); -webkit-background-clip: text; background-clip: text; color: transparent; }
 :host(.bento-dark) .donate-section p { color: #d6d3d1; }
 @media (max-width: 600px) {  .donate-section { flex-direction: column; text-align: center; padding: 18px; }  .donate-buttons { justify-content: center; width: 100%; } }
 
 /* Prereq banner — premium */
-.prereq-banner {  display: flex; align-items: flex-start; gap: 14px; padding: 16px 20px;  border-radius: var(--bento-radius-sm, 12px); margin: 0 0 16px;  font-size: 13px; line-height: 1.55; border: 1px solid;  font-family: 'Inter', sans-serif; letter-spacing: -0.005em;  position: relative; overflow: hidden;}
-.prereq-banner::before {  content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px;}
-.prereq-banner.prereq-error { background: rgba(239,68,68,0.06); border-color: rgba(239,68,68,0.25); color: #991b1b; }
-.prereq-banner.prereq-error::before { background: linear-gradient(180deg, #ef4444, #f87171); }
-.prereq-banner.prereq-info  { background: rgba(99,102,241,0.06); border-color: rgba(99,102,241,0.25); color: #4338ca; }
-.prereq-banner.prereq-info::before  { background: linear-gradient(180deg, #6366f1, #8b5cf6); }
-.prereq-banner .prereq-icon { font-size: 22px; line-height: 1; padding-top: 2px; flex-shrink: 0; }
-.prereq-banner .prereq-text { flex: 1; min-width: 0; }
-.prereq-banner .prereq-text strong { font-weight: 700; letter-spacing: -0.01em; }
-.prereq-banner code {  background: rgba(0,0,0,0.06); padding: 1px 7px; border-radius: 5px;  font-size: 12px; font-family: 'JetBrains Mono', ui-monospace, monospace;  border: 1px solid rgba(0,0,0,0.08);}
-.prereq-banner .prereq-cta {  display: inline-flex; align-items: center; padding: 8px 16px; border-radius: 10px;  background: linear-gradient(135deg, #6366f1, #8b5cf6); color: #fff !important;  text-decoration: none; font-weight: 700; font-size: 12.5px; flex-shrink: 0;  letter-spacing: -0.005em;  box-shadow: 0 4px 14px -2px rgba(99,102,241,0.45);  transition: all 0.2s cubic-bezier(0.4,0,0.2,1);}
-.prereq-banner .prereq-cta:hover { transform: translateY(-1px); box-shadow: 0 8px 24px -4px rgba(99,102,241,0.6); }
-:host(.bento-dark) .prereq-banner.prereq-error { background: rgba(248,113,113,0.10); border-color: rgba(248,113,113,0.30); color: #fca5a5; }
-:host(.bento-dark) .prereq-banner.prereq-info { background: rgba(129,140,248,0.10); border-color: rgba(129,140,248,0.30); color: #c7d2fe; }
-:host(.bento-dark) .prereq-banner code { background: rgba(255,255,255,0.06); border-color: rgba(255,255,255,0.10); }
-@media (max-width: 600px) {  .prereq-banner { flex-direction: column; align-items: stretch; padding-left: 20px; }  .prereq-banner .prereq-cta { align-self: flex-start; } }
 
 /* First-run intro banner — premium */
-.intro-banner {  position: relative; padding: 18px 52px 18px 22px; margin: 0 0 18px;  background: linear-gradient(135deg, rgba(99,102,241,0.08), rgba(236,72,153,0.06));  border: 1px solid rgba(99,102,241,0.20);  border-radius: var(--bento-radius-sm, 12px);  font-size: 13px; line-height: 1.55; overflow: hidden;  font-family: 'Inter', sans-serif; letter-spacing: -0.005em;  animation: bentoSlideIn 0.4s cubic-bezier(0.4, 0, 0.2, 1);}
-.intro-banner::before {  content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px;  background: linear-gradient(90deg, #6366f1, #8b5cf6, #ec4899);}
-.intro-banner .intro-headline {  font-weight: 700; font-size: 14.5px; margin-bottom: 10px; letter-spacing: -0.02em;  background: linear-gradient(135deg, #6366f1, #ec4899);  -webkit-background-clip: text; background-clip: text; color: transparent;  display: flex; align-items: center; gap: 8px;}
-.intro-banner .intro-steps {  margin: 8px 0 0; padding: 0; list-style: none; counter-reset: introstep;}
-.intro-banner .intro-steps li {  margin-bottom: 8px; line-height: 1.55; color: var(--bento-text, #0c0a09);  padding-left: 32px; position: relative; counter-increment: introstep;  font-size: 12.5px;}
-.intro-banner .intro-steps li::before {  content: counter(introstep); position: absolute; left: 0; top: -1px;  width: 22px; height: 22px; border-radius: 50%;  background: var(--bento-card, #fff); border: 1px solid rgba(99,102,241,0.25);  display: flex; align-items: center; justify-content: center;  font-size: 11px; font-weight: 800; color: #6366f1;  font-family: 'JetBrains Mono', ui-monospace, monospace;  font-feature-settings: 'tnum' 1;}
-.intro-banner .intro-dismiss {  position: absolute; top: 12px; right: 14px;  background: var(--bento-card, transparent); border: 1px solid var(--bento-border, transparent);  cursor: pointer; font-size: 14px; line-height: 1;  color: var(--bento-text-secondary, #64748B);  padding: 4px 8px; border-radius: 999px;  transition: all 0.15s ease;}
-.intro-banner .intro-dismiss:hover {  background: var(--bento-bg-2, #e7e5e4); color: var(--bento-text, #0c0a09);  transform: rotate(90deg);}
-:host(.bento-dark) .intro-banner { background: linear-gradient(135deg, rgba(129,140,248,0.14), rgba(244,114,182,0.10)); border-color: rgba(129,140,248,0.30); }
-:host(.bento-dark) .intro-banner .intro-headline { background: linear-gradient(135deg, #a5b4fc, #f9a8d4); -webkit-background-clip: text; background-clip: text; color: transparent; }
-:host(.bento-dark) .intro-banner .intro-steps li { color: #fafaf9; }
-:host(.bento-dark) .intro-banner .intro-steps li::before { background: #16161f; border-color: rgba(129,140,248,0.35); color: #a5b4fc; }
-:host(.bento-dark) .intro-banner .intro-dismiss { background: #16161f; border-color: #27272f; color: #d6d3d1; }
-:host(.bento-dark) .intro-banner .intro-dismiss:hover { background: #27272f; color: #fafaf9; }
 
 
-        /* Inter font loaded by ha-tools-loader.js - no @import needed */
 
         
 /* ===== BENTO DESIGN SYSTEM (local fallback) ===== */
 
 :host {
-  --bento-primary: #3B82F6;
-  --bento-primary-hover: #2563EB;
-  --bento-primary-light: rgba(59, 130, 246, 0.08);
-  --bento-success: #10B981;
-  --bento-success-light: rgba(16, 185, 129, 0.08);
-  --bento-error: #EF4444;
-  --bento-error-light: rgba(239, 68, 68, 0.08);
-  --bento-warning: #F59E0B;
-  --bento-warning-light: rgba(245, 158, 11, 0.08);
+  --bento-primary: var(--primary-color, #3B82F6);
+  --bento-primary-hover: color-mix(in srgb, var(--primary-color, #3B82F6) 85%, #000);
+  --bento-primary-light: color-mix(in srgb, var(--primary-color, #3B82F6) 8%, transparent);
+  --bento-success: var(--success-color, #10B981);
+  --bento-success-light: color-mix(in srgb, var(--success-color, #10B981) 8%, transparent);
+  --bento-error: var(--error-color, #EF4444);
+  --bento-error-light: color-mix(in srgb, var(--error-color, #EF4444) 8%, transparent);
+  --bento-warning: var(--warning-color, #F59E0B);
+  --bento-warning-light: color-mix(in srgb, var(--warning-color, #F59E0B) 8%, transparent);
   --bento-bg: var(--primary-background-color, #F8FAFC);
   --bento-card: var(--card-background-color, #FFFFFF);
   --bento-border: var(--divider-color, #E2E8F0);
@@ -1722,7 +1684,7 @@ ${createUiV3({ language: this._lang }).css}
 
 :host {
           display: block;
-          font-family: 'Inter', sans-serif;
+          font-family: var(--ha-font-family-body, var(--paper-font-body1_-_font-family, system-ui, sans-serif));
           color: var(--primary-text-color, #1a1a2e);
           --pc-primary: var(--bento-primary);
           --pc-primary-hover: var(--bento-primary-hover);
@@ -1793,7 +1755,7 @@ ${createUiV3({ language: this._lang }).css}
           background: var(--bento-bg);
           cursor: pointer;
           text-align: left;
-          font-family: 'Inter', sans-serif;
+          font-family: var(--ha-font-family-body, var(--paper-font-body1_-_font-family, system-ui, sans-serif));
           font-size: 14px;
           font-weight: 500;
           color: var(--bento-text);
@@ -2046,8 +2008,8 @@ ${createUiV3({ language: this._lang }).css}
 
 </style>
 
-      <div class="card">
-        <h2>\u{1F9F9} <span class="card-title" ${this._config?.title ? '' : 'data-locale-text="title"'}>${this._esc(this._config?.title || t.title)}</span> <span class="ha-ver">HA <span id="ha-version">...</span></span></h2>
+      <ha-card class="card">
+        <h2><ha-icon icon="mdi:broom" aria-hidden="true"></ha-icon> <span class="card-title" ${this._config?.title ? '' : 'data-locale-text="title"'}>${this._esc(this._config?.title || t.title)}</span> <span class="ha-ver">HA <span id="ha-version">...</span></span></h2>
         <div class="subtitle" data-locale-text="subtitle">${t.subtitle}</div>
 
         <div class="cache-grid">
@@ -2189,7 +2151,7 @@ ${createUiV3({ language: this._lang }).css}
         </div>
 
         ${this._hass?.user?.is_admin && this._config?.show_support !== false && !_localSupportDismissed() ? (this._lang === 'pl' ? _LOCAL_DONATE_HTML.replace('Optional support for HA Tools', 'Opcjonalne wsparcie HA Tools').replace('Dismiss support link', 'Ukryj link wsparcia') : _LOCAL_DONATE_HTML) : ''}
-        </div>
+        </ha-card>
     `
 
     _bindLocalSupportDismiss(this.shadowRoot);

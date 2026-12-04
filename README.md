@@ -69,6 +69,15 @@ three confirmed removals and one cache that could not be removed.
    (Lovelace plugin).
 3. Install **Purge Cache** and reload your browser.
 
+HACS adds the dashboard resource for you. Dashboards in YAML mode need it added by hand:
+
+```yaml
+lovelace:
+  resources:
+    - url: /hacsfiles/ha-purge-cache/ha-purge-cache.js
+      type: module
+```
+
 ## Quick start
 
 ```yaml
