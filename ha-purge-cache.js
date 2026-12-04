@@ -1573,6 +1573,9 @@ class HAPurgeCache extends HTMLElement {
       ? { before: 'Przed', after: 'Po', removed: 'Usunięte', failed: 'Nieusunięte', unknown: 'Nieznane', untouched: 'Wyłączone z usuwania (odczytane)', refetched: 'Pobrane ponownie', keys: 'klucze', caches: 'cache', registrations: 'rejestracje', refetches: 'skrypty' }
       : { before: 'Before', after: 'After', removed: 'Removed', failed: 'Failed', unknown: 'Unknown', untouched: 'Excluded (observed)', refetched: 'Refetched', keys: 'keys', caches: 'caches', registrations: 'registrations', refetches: 'scripts' };
     const count = value => value == null ? (pl ? 'nieznane' : 'unknown') : String(value);
+    const storeNames = pl
+      ? { localStorage: 'localStorage', sessionStorage: 'sessionStorage', cacheStorage: 'Cache Storage', serviceWorkers: 'Service Workers', toolScripts: 'Skrypty narzędzi HA Tools' }
+      : { localStorage: 'localStorage', sessionStorage: 'sessionStorage', cacheStorage: 'Cache Storage', serviceWorkers: 'Service Workers', toolScripts: 'HA Tools scripts' };
     const emptyMessages = pl
       ? { empty_scope: 'Brak elementów do usunięcia w wybranym magazynie.', no_scripts_found: 'Nie znaleziono pasujących skryptów HACS. Niczego nie pobrano.' }
       : { empty_scope: 'There was nothing to remove from the selected store.', no_scripts_found: 'No eligible HACS scripts were found. Nothing was fetched.' };
@@ -1587,7 +1590,7 @@ class HAPurgeCache extends HTMLElement {
       }).join('');
       const fields = row.store === 'toolScripts' ? ['refetched', 'failed', 'unknown'] : ['removed', 'failed', 'unknown'];
       if (row.untouched != null) fields.push('untouched');
-      return `<section class="purge-component"><h4>${this._esc(row.store)} · ${labels[row.unit]}</h4>${ui.statusHtml(row.status)}<div class="comparison">${comparison}</div><dl>${fields.map(field => `<div><dt>${labels[field]}</dt><dd>${count(row[field])}</dd></div>`).join('')}</dl>` +
+      return `<section class="purge-component"><h4>${this._esc(storeNames[row.store] || row.store)}</h4>${ui.statusHtml(row.status)}<div class="comparison">${comparison}</div><dl>${fields.map(field => `<div><dt>${labels[field]}</dt><dd>${count(row[field])}</dd></div>`).join('')}</dl>` +
         (row.removedNames.length ? `<p>${labels.removed}: ${row.removedNames.map(name => `<code>${this._esc(name)}</code>`).join(', ')}</p>` : '') +
         (row.failedNames.length ? `<p>${labels.failed}: ${row.failedNames.map(name => `<code>${this._esc(name)}</code>`).join(', ')}</p>` : '') +
         (row.status === 'no_data' && emptyMessages[row.reason] ? `<p>${emptyMessages[row.reason]}</p>` : '') +

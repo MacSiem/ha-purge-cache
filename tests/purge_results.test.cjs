@@ -63,6 +63,8 @@ test('cache-only captures only caches/workers, removes true acknowledged absent 
    const row = selected(card, store); assert.equal(row.before, 2); assert.equal(row.after, 0); assert.equal(row.removed, 2); assert.equal(row.status, 'success');
   }
   assert.equal(card._actionResult.components.length, 2);
+  const headings = [...f.root.querySelectorAll('#purge-result h4')].map(h => h.textContent);
+  assert.deepEqual(headings.sort(), ['Cache Storage', 'Service Workers']);
   assert.equal(card._actionResult.httpCache.status, 'unconfirmed'); assert.equal(card._actionResult.httpCache.before, null);
   assert.equal(card._reloadTimer, null); assert.equal(f.root.querySelector('#btn-hard-reload').disabled, false);
 } finally { f.dom.window.close(); }
