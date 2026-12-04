@@ -115,16 +115,17 @@ browser devtools.
 Only if you clear **localStorage** (your HA login token lives there) or use
 **Clear EVERYTHING**. Both can also erase local Baby Tracker records, saved
 Trace Viewer traces, Sentence Manager data and other browser-only data. Use **Clear caches only** to
-retain these. Browser Cache Storage is separate from the normal HTTP cache;
-if a HACS JavaScript update still appears stale, update its Lovelace resource
-URL or reload the frontend after HACS changes it.
+retain these. Browser Cache Storage is separate from the normal HTTP cache. If a HACS
+JavaScript update still appears stale, use **Reload tool scripts** and then
+reload the page: the card re-downloads each loaded HACS script at its exact URL,
+so the next normal reload uses the new copy.
 
 **Does it change anything on my HA server?**
 No. All actions are strictly browser-side; your configuration, automations
 and history are untouched.
 
 **Does this send data anywhere?**
-Storage keys and values are not uploaded. The card has no telemetry or CDN assets. Reload tool scripts only refetches detected JavaScript from your own HA origin with `cache: no-store`; it does not execute those copies or clear the normal HTTP cache.
+Storage keys and values are not uploaded. The card has no telemetry or CDN assets. Reload tool scripts only refetches detected JavaScript from your own HA origin with `cache: reload`, which replaces the browser's HTTP cache entry for that exact URL; it does not execute those copies.
 
 ## Changelog
 

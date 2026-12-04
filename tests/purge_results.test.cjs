@@ -257,7 +257,7 @@ test('HACS script refetch remains available without executing scripts or claimin
   const resources = [{ name: 'http://localhost/hacsfiles/tool/tool.js?v=1' }, { name: 'http://localhost/private.js' }];
   Object.defineProperty(f.w.performance, 'getEntriesByType', { value: () => resources });
   let fetched = 0;
-  f.w.fetch = async (url, options) => { fetched++; assert.match(url, /\/hacsfiles\/tool\/tool\.js/); assert.equal(options.cache, 'no-store'); resources.push({ name: url }); return { ok: true, arrayBuffer: async () => new ArrayBuffer(0) }; };
+  f.w.fetch = async (url, options) => { fetched++; assert.equal(url, 'http://localhost/hacsfiles/tool/tool.js?v=1'); assert.equal(options.cache, 'reload'); resources.push({ name: url }); return { ok: true, arrayBuffer: async () => new ArrayBuffer(0) }; };
   await f.card._forceReloadTools();
   assert.equal(fetched, 1); assert.equal(selected(f.card, 'toolScripts').refetched, 1); assert.equal(selected(f.card, 'toolScripts').removed, null);
   assert.equal(f.card._actionResult.httpCache.status, 'unconfirmed'); assert.equal(f.card._reloadTimer, null);
@@ -352,7 +352,7 @@ test('refetch filters before bounding and confirms complete bodies with frozen t
   resources.push(...Array.from({ length: 600 }, () => ({ name: script })));
   Object.defineProperty(f.w.performance, 'getEntriesByType', { value: () => resources });
   let fetched = 0, consumed = 0;
-  f.w.fetch = async (url, options) => { fetched++; assert.equal(new URL(url).searchParams.get('v'), '7'); assert.equal(options.cache, 'no-store'); return { ok: true, arrayBuffer: async () => { consumed++; return new ArrayBuffer(3); } }; };
+  f.w.fetch = async (url, options) => { fetched++; assert.equal(url, script); assert.equal(options.cache, 'reload'); return { ok: true, arrayBuffer: async () => { consumed++; return new ArrayBuffer(3); } }; };
   await f.card._forceReloadTools(); const row = selected(f.card, 'toolScripts');
   assert.equal(fetched, 1); assert.equal(consumed, 1); assert.equal(row.before, 1);
   assert.equal(row.refetched, 1); assert.equal(row.status, 'success');

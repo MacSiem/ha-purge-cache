@@ -93,8 +93,8 @@ test('loaded HACS modules are refetched without executing or claiming to reset H
   const resources=[{name:'http://localhost/hacsfiles/ha-purge-cache/ha-purge-cache.js?v=4.1.15'},{name:'http://localhost/private.js'}];
   Object.defineProperty(w.performance,'getEntriesByType',{value:()=>resources});
   w.fetch=async(url,options)=>{
-   assert.match(url,/\/hacsfiles\/ha-purge-cache\/ha-purge-cache\.js\?v=4\.1\.15&_force=/);
-   assert.equal(options.cache,'no-store');resources.push({name:url});return {ok:true,arrayBuffer:async()=>new ArrayBuffer(0)};
+   assert.equal(url,'http://localhost/hacsfiles/ha-purge-cache/ha-purge-cache.js?v=4.1.15');
+   assert.equal(options.cache,'reload');resources.push({name:url});return {ok:true,arrayBuffer:async()=>new ArrayBuffer(0)};
   };
   await card._forceReloadTools();
   assert.equal(card._actionResult.components[0].refetched,1);
