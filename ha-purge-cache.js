@@ -1807,9 +1807,9 @@ ${createUiV3({ language: this._lang }).css}
           border-radius: 6px;
           margin-bottom: 4px;
         }
-        .log-success { background: rgba(16, 185, 129, 0.08); color: #065f46; }
-        .log-error { background: rgba(239, 68, 68, 0.08); color: #991b1b; }
-        .log-info { background: rgba(59, 130, 246, 0.06); color: #1e40af; }
+        .log-success { background: var(--bento-success-light); color: color-mix(in srgb, var(--bento-success) 55%, var(--primary-text-color, #1c1917)); }
+        .log-error { background: var(--bento-error-light); color: color-mix(in srgb, var(--bento-error) 55%, var(--primary-text-color, #1c1917)); }
+        .log-info { background: var(--bento-primary-light); color: color-mix(in srgb, var(--bento-primary) 55%, var(--primary-text-color, #1c1917)); }
         .log-time { font-weight: 600; margin-right: 8px; color: var(--bento-text-secondary); opacity: 1; }
 
         /* LS Keys */
@@ -2327,4 +2327,6 @@ if (!customElements.get('ha-purge-cache-editor')) { customElements.define('ha-pu
 })();
 
 window.customCards = window.customCards || [];
-window.customCards.push({ type: 'ha-purge-cache', name: 'Purge Cache', description: 'Clear browser cache and scripts', preview: false });
+if (!window.customCards.some((c) => c && c.type === 'ha-purge-cache')) {
+  window.customCards.push({ type: 'ha-purge-cache', name: 'Purge Cache', description: 'Clear browser cache, service workers and stale HA Tools scripts', preview: false });
+}
