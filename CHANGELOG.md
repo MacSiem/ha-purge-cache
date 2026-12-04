@@ -1,5 +1,13 @@
 # Changelog — Purge Cache
 
+## 4.3.1 (2026-12-04)
+
+- Reload tool scripts now refreshes the browser's HTTP cache for the exact script URLs the dashboard loads, so a normal page reload picks up the new HACS version. Hard Reload reloads the page without adding a parameter to its address.
+- Stop the 15-second background refresh. Counts update when the card appears, when you return to the tab or window, after actions and when another tab changes storage.
+- Lighter Home Assistant updates: no style recalculation or full configuration comparison on every state change.
+- Keep the optional support link inside the card frame.
+- Tool Scripts now counts the same loaded HACS scripts that Reload tool scripts refreshes. Translate the loading placeholder.
+
 ## 4.3.0 (2026-11-30)
 
 - Group actions by effect and emphasize operations that remove browser data.

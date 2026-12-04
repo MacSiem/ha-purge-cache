@@ -46,21 +46,25 @@ test('mobile help keeps an explicit open or closed choice across mounts', async 
   card.setConfig({title:'again'}); await tick(); assert.equal(root.getElementById('help-details').open,false);
   f.dom.window.close();
 });
-test('periodic overview refreshes same-document data, pauses when hidden and stops on removal', async () => {
+test('idle card does not poll; focus and visibility refresh same-document data', async () => {
   const dom = new JSDOM('', {runScripts:'dangerously', url:'http://localhost/', pretendToBeVisual:true});
-  const w=dom.window; let hidden=false, timer=null, interval=0, opens=0;
+  const w=dom.window; let hidden=false, intervals=0, opens=0, styles=0;
   Object.defineProperty(w.document,'hidden',{get:()=>hidden});
-  w.setInterval=(cb,ms)=>{ timer=cb; interval=ms; return 7; }; w.clearInterval=()=>{timer=null;};
+  w.setInterval=()=>{ intervals++; return 7; };
   w.caches={keys:async()=>['test'],open:async()=>{opens++;return {keys:async()=>[]};}};
-  w.eval(code); const card=w.document.createElement('ha-purge-cache'); card.setConfig({inspect_cache_entries:false});
-  w.document.body.append(card); card.hass={user:{id:'u'},connection:{},states:{}}; await tick();
-  assert.equal(interval,15000); assert.equal(opens,0);
-  w.localStorage.setItem('same-document','abc'); w.sessionStorage.setItem('session','abc'); timer(); await tick();
+  w.eval(code); const card=w.document.createElement('ha-purge-cache'); card.setConfig({});
+  w.document.body.append(card); const hass={user:{id:'u'},connection:{},states:{},themes:{darkMode:false},config:{components:['a','b']}};
+  card.hass=hass; await tick(); const baseline=opens;
+  const realStyle=w.getComputedStyle; w.getComputedStyle=(...args)=>{ styles++; return realStyle(...args); };
+  for (let i=0;i<100;i++) card.hass={...hass,states:{[`sensor.s${i}`]:{}}};
+  await tick(); assert.equal(intervals,0); assert.equal(opens,baseline); assert.equal(styles,0);
+  w.localStorage.setItem('same-document','abc'); w.sessionStorage.setItem('session','abc');
+  w.dispatchEvent(new w.Event('focus')); await tick();
   assert.equal(Number(card.shadowRoot.querySelector('#stat-ls .stat-num').textContent),w.localStorage.length);
-  assert.equal(Number(card.shadowRoot.querySelector('#stat-ss .stat-num').textContent),1); assert.equal(opens,0);
-  hidden=true; w.document.dispatchEvent(new w.Event('visibilitychange')); assert.equal(timer,null);
-  hidden=false; w.document.dispatchEvent(new w.Event('visibilitychange')); assert.equal(typeof timer,'function'); await tick();
-  card.remove(); assert.equal(timer,null); dom.window.close();
+  assert.equal(Number(card.shadowRoot.querySelector('#stat-ss .stat-num').textContent),1);
+  hidden=true; const hiddenOpens=opens; w.document.dispatchEvent(new w.Event('visibilitychange')); await tick(); assert.equal(opens,hiddenOpens);
+  hidden=false; w.document.dispatchEvent(new w.Event('visibilitychange')); await tick(); assert.ok(opens>hiddenOpens);
+  card.remove(); dom.window.close();
 });
 test('changing sizes reorders key rows while retaining focused control', async () => {
   const f=fixture(); const {w,card,root}=f; w.localStorage.setItem('small','a'); w.localStorage.setItem('big','x'.repeat(2048)); await card._collectStats();

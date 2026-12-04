@@ -1,4 +1,4 @@
-/* HA Tools split — ha-purge-cache v4.3.0 (2026-11-30) — single-tool standalone repo */
+/* HA Tools split — ha-purge-cache v4.3.1 (2026-12-04) — single-tool standalone repo */
 (function() {
 'use strict';
 
@@ -593,9 +593,7 @@ class HAPurgeCache extends HTMLElement {
     this._browserBound = false;
     this._contextEvent = () => { this._invalidate(); this._collectStats(); };
     this._overviewEvent = () => { if (!document.hidden) this._collectStats(); };
-    this._visibilityEvent = () => { this._syncOverviewTimer(); this._overviewEvent(); };
-    this._overviewTimer = null;
-    this._lastOverview = 0;
+    this._visibilityEvent = () => this._overviewEvent();
   }
 
   _confirm(message, onConfirm, keyName = null) {
@@ -632,6 +630,7 @@ class HAPurgeCache extends HTMLElement {
   }
 
   get _t() {
+    if (this._tCache?.lang === this._lang) return this._tCache.text;
     const T = {
       pl: {
         safeGroup: 'Bez usuwania danych użytkownika', dangerGroup: 'Usuwa dane przeglądarki', helpSummary: 'ⓘ Jak to działa?',
@@ -691,7 +690,7 @@ class HAPurgeCache extends HTMLElement {
         statUnavailable: 'niedostępne',
         statReadFailed: 'Błąd odczytu',
         logNoPanel: 'Nie znaleziono załadowanych skryptów HA Tools',
-        logToolsReloaded: (n, t) => `${n === t ? '\u2705' : '\u26A0'} Pobrano ponownie ${n}/${t} skrypt\u00F3w narz\u0119dzi (cache: no-store)`,
+        logToolsReloaded: (n, t) => `${n === t ? '\u2705' : '\u26A0'} Pobrano ponownie ${n}/${t} skrypt\u00F3w narz\u0119dzi (cache: reload)`,
         logStorageError: (msg) => `Błąd pamięci przeglądarki: ${msg}`,
         logPurgeIncomplete: 'Czyszczenie niepełne. Błędy pozostają widoczne; ponów akcję lub przeładuj ręcznie.',
         confirmKey: (key) => `Usunąć klucz ${key}? Zapisane dane lub logowanie mogą przepaść. Anuluj, aby je zachować.`,
@@ -757,7 +756,7 @@ class HAPurgeCache extends HTMLElement {
         statUnavailable: 'unavailable',
         statReadFailed: 'Read failed',
         logNoPanel: 'No loaded HA Tools scripts found',
-        logToolsReloaded: (n, t) => `${n === t ? '\u2705' : '\u26A0'} Refetched ${n}/${t} tool scripts (cache: no-store)`,
+        logToolsReloaded: (n, t) => `${n === t ? '\u2705' : '\u26A0'} Refetched ${n}/${t} tool scripts (cache: reload)`,
         logStorageError: (msg) => `Browser storage error: ${msg}`,
         logPurgeIncomplete: 'Cleanup incomplete. Errors remain visible; retry the action or reload manually.',
         confirmKey: (key) => `Delete key ${key}? Saved data or login may be lost. Cancel to keep it.`,
@@ -766,7 +765,8 @@ class HAPurgeCache extends HTMLElement {
         logHardReload: '\u{1F504} Hard reload in 1s...',
       }
     };
-    return T[this._lang] || T.en;
+    this._tCache = { lang: this._lang, text: T[this._lang] || T.en };
+    return this._tCache.text;
   }
 
   set hass(val) {
@@ -775,7 +775,8 @@ class HAPurgeCache extends HTMLElement {
     if (authorityChanged) this._invalidate();
     this._authority = signature;
     this._connection = val?.connection;
-    try {
+    if (!this._themeResolved || val?.themes !== this._themesRef) try {
+      this._themesRef = val?.themes;
       var _bg = (getComputedStyle(this).getPropertyValue('--card-background-color') || getComputedStyle(this).getPropertyValue('--primary-background-color') || '').trim();
       var _d = false;
       if (_bg) {
@@ -784,6 +785,7 @@ class HAPurgeCache extends HTMLElement {
         else { _m = _bg.match(/[\d.]+/g); if (_m) { _r = +_m[0]; _g = +_m[1]; _b = +_m[2]; } }
         if (_r != null) _d = (0.2126*_r + 0.7152*_g + 0.0722*_b) / 255 < 0.5;
       } else if (val && val.themes) { _d = !!val.themes.darkMode; }
+      this._themeResolved = this.isConnected && (!!_bg || !!val?.themes);
       this.classList.toggle('bento-dark', _d);
     } catch (e) {}
     const previousLanguage = this._lang;
@@ -796,7 +798,6 @@ class HAPurgeCache extends HTMLElement {
     if (!this._authorized()) { this._invalidate(); this.shadowRoot.querySelector('.donate-section')?.remove(); }
     this._refreshActionControls();
     if (authorityChanged && this.isConnected) this._collectStats();
-    else if (this.isConnected && !document.hidden && Date.now() - this._lastOverview >= 15000) this._collectStats();
   }
 
   _refreshLocaleLabels(previousText) {
@@ -841,13 +842,6 @@ class HAPurgeCache extends HTMLElement {
     if (!this._rendered) this._render();
     this._refreshActionControls();
     this._collectStats();
-    this._syncOverviewTimer();
-  }
-
-  _syncOverviewTimer() {
-    if (this._overviewTimer !== null) clearInterval(this._overviewTimer);
-    this._overviewTimer = null;
-    if (this.isConnected && !document.hidden) this._overviewTimer = setInterval(() => this._overviewEvent(), 15000);
   }
 
   _collectStats() {
@@ -862,7 +856,6 @@ class HAPurgeCache extends HTMLElement {
       return queued;
     }
     if (this._pendingStats.size || this._pendingEffects.size) return Promise.resolve();
-    this._lastOverview = Date.now();
     const token = this._token();
     const pending = this._readOverview(token).finally(() => {
       if (this._statsPromise === pending) this._statsPromise = null;
@@ -950,16 +943,9 @@ class HAPurgeCache extends HTMLElement {
     } catch (e) { stats.cacheStorage = { count: null, caches: [], error: 'read_failed' }; }
 
     if (!this._current(token)) return;
-    // HA Tools scripts info (count only the public card-picker registry).
+    // Loaded HACS scripts: the same set Reload tool scripts refreshes.
     try {
-      if (window.customCards && Array.isArray(window.customCards)) {
-        const toolCount = window.customCards.filter(
-          c => typeof c?.type === 'string' && c.type.startsWith('ha-')
-        ).length;
-        stats.toolScripts = { count: toolCount };
-      } else {
-        stats.toolScripts = { count: null, unavailable: true };
-      }
+      stats.toolScripts = { count: this._observedToolScriptCount() };
     } catch (e) {
       stats.toolScripts = { count: null, unavailable: true };
     }
@@ -997,7 +983,7 @@ class HAPurgeCache extends HTMLElement {
   _showLoadingState() {
     const root = this.shadowRoot;
     if (!root) return;
-    const placeholder = '<span style="opacity:0.45">&#x23F3; Loading…</span>';
+    const placeholder = `<span style="opacity:0.45">&#x23F3; ${this._lang === 'pl' ? 'Wczytywanie…' : 'Loading…'}</span>`;
     ['#stat-ls','#stat-ss','#stat-sw','#stat-cs','#stat-ts'].forEach(id => {
       const el = root.querySelector(id);
       if (el) el.innerHTML = placeholder;
@@ -1170,7 +1156,9 @@ class HAPurgeCache extends HTMLElement {
       return JSON.stringify([user?.id ?? null, user?.is_admin === true, user?.is_active !== false,
         (user?.groups || []).map(group => typeof group === 'string' ? group : group?.id ?? null).sort(),
         Array.isArray(user?.group_ids) ? [...user.group_ids].sort() : [], hass?.connection?.connected ?? null,
-        hass?.config ?? null, window.location.origin]);
+        // Instance identity only: never serialize the full config (components list).
+        ['location_name', 'time_zone', 'version', 'internal_url', 'external_url'].map(field => hass?.config?.[field] ?? null),
+        window.location.origin]);
     } catch (_) { return null; }
   }
 
@@ -1400,6 +1388,23 @@ class HAPurgeCache extends HTMLElement {
     if (bytes.byteLength > byteLimit) throw new Error('bounded');
   }
 
+  _observedToolScriptCount() {
+    // Same discovery rule as _refetchScripts, synchronous and bounded.
+    const seen = new Set();
+    const resources = typeof performance.getEntriesByType === 'function' ? performance.getEntriesByType('resource') : [];
+    const values = [...[...document.head.querySelectorAll('script[src]')].map(tag => tag.src), ...resources.map(entry => entry.name)];
+    for (const value of values) {
+      try {
+        const url = new URL(value, window.location.href);
+        if (url.origin !== window.location.origin || !/^\/(?:local\/community|hacsfiles)\/.+\.js$/.test(url.pathname)) continue;
+        url.searchParams.delete('_force');
+        seen.add(url.toString());
+        if (seen.size > _PURGE_LIMIT) break;
+      } catch (_) { /* Ignore resources that are not usable script URLs. */ }
+    }
+    return seen.size;
+  }
+
   async _refetchScripts(token) {
     const row = this._emptyComponent('toolScripts');
     row.reason = 'refetch_unavailable';
@@ -1433,10 +1438,11 @@ class HAPurgeCache extends HTMLElement {
       for (const value of urls) {
         if (!this._current(token)) return null;
         if (this._operationExpired()) break;
+        // Same URL the page loads (incl. ?hacstag=), so the refreshed response
+        // replaces the stale HTTP cache entry used by the next normal reload.
         const url = new URL(value, window.location.href);
-        url.searchParams.set('_force', Date.now());
         try {
-          const response = await this._bounded(fetch(url.toString(), { cache: 'no-store', signal: this._fetchController.signal }));
+          const response = await this._bounded(fetch(url.toString(), { cache: 'reload', signal: this._fetchController.signal }));
           if (!this._current(token)) return null;
           if (response.ok === true) {
             await this._bounded(this._consumeRefetch(response));
@@ -1605,9 +1611,7 @@ class HAPurgeCache extends HTMLElement {
     this._reloadTimer = setTimeout(() => {
       this._reloadTimer = null;
       if (!this._current(token)) return;
-      const url = new URL(window.location.href);
-      url.searchParams.set('_cb', Date.now());
-      window.location.replace(url.toString());
+      window.location.reload();
     }, 1000);
   }
 
@@ -2183,9 +2187,9 @@ ${createUiV3({ language: this._lang }).css}
             </div>
           </div>
         </div>
-      
-        </div>
+
         ${this._hass?.user?.is_admin && this._config?.show_support !== false && !_localSupportDismissed() ? (this._lang === 'pl' ? _LOCAL_DONATE_HTML.replace('Optional support for HA Tools', 'Opcjonalne wsparcie HA Tools').replace('Dismiss support link', 'Ukryj link wsparcia') : _LOCAL_DONATE_HTML) : ''}
+        </div>
     `
 
     _bindLocalSupportDismiss(this.shadowRoot);
@@ -2262,8 +2266,6 @@ ${createUiV3({ language: this._lang }).css}
   }
 
   disconnectedCallback() {
-    if (this._overviewTimer !== null) clearInterval(this._overviewTimer);
-    this._overviewTimer = null;
     this._invalidate();
     this._boundConnection?.removeEventListener?.('ready', this._contextEvent);
     this._boundConnection?.removeEventListener?.('disconnected', this._contextEvent);
