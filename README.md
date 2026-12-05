@@ -57,10 +57,11 @@ changes HA server configuration, automations or history.
 |---|---|---|
 | ![Compact card at 320 pixels](docs/screenshots/card-320-light.png) | ![Main view in the light theme](docs/screenshots/card-main-light.png) | ![Main view in the dark theme](docs/screenshots/card-main-dark.png) |
 
-![Partial cache cleanup result showing four caches before and one after](docs/screenshots/cache-result.png)
+![Result of Clear caches only: four caches before, none after](docs/screenshots/cache-result.png)
 
-Home Assistant 2026.11.3 with synthetic browser data. The partial result shows
-three confirmed removals and one cache that could not be removed.
+Home Assistant 2026.12.0 with synthetic browser data. "Clear caches only" removed
+all four caches and confirmed it by reading Cache Storage again; Service Workers had
+nothing to remove.
 
 ## Installation
 
