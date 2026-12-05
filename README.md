@@ -1,6 +1,6 @@
 # Purge Cache
 
-![Preview](banner.png)
+![Purge Cache — clear browser caches for Home Assistant](banner.png)
 
 Inspect and clear this browser's storage from a Home Assistant card. Choose a
 storage area, review what was actually removed, and decide when to reload.
