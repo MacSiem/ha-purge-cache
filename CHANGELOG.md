@@ -1,6 +1,10 @@
 # Changelog — Purge Cache
 
-## 4.3.2 (Unreleased)
+## 4.3.2 (2026-12-05)
+
+- Action results name each store plainly (Service Workers, Cache Storage) instead of internal API names.
+- The actions log is hidden until there is something in it, so no empty frame is shown.
+- New screenshots from Home Assistant 2026.12.0.
 
 - Result log lines (success, error and info) stay readable in light and dark themes.
 - The card shows once in the card picker even if the script is loaded twice, with a clearer description.

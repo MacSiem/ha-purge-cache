@@ -1,4 +1,4 @@
-/* HA Tools split — ha-purge-cache v4.3.2 (2026-12-04) — single-tool standalone repo */
+/* HA Tools split — ha-purge-cache v4.3.2 (2026-12-05) — single-tool standalone repo */
 (function() {
 'use strict';
 
@@ -1799,6 +1799,7 @@ ${createUiV3({ language: this._lang }).css}
           border-bottom: 1px solid var(--bento-border);
           background: rgba(0,0,0,0.02);
         }
+        .log-section:has(#action-log:empty) { display: none; }
         #action-log {
           max-height: 200px;
           overflow-y: auto;

@@ -16,3 +16,7 @@ test('log lines mix the status colour with the theme text colour', () => {
 test('card picker registration is guarded against a second module load', () => {
   assert.match(src, /if \(!window\.customCards\.some\(\(c\) => c && c\.type === 'ha-purge-cache'\)\)/);
 });
+
+test('an empty actions log is hidden instead of showing an empty frame', () => {
+  assert.match(src, /\.log-section:has\(#action-log:empty\) \{ display: none; \}/);
+});
