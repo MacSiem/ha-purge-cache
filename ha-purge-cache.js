@@ -1405,12 +1405,13 @@ class HAPurgeCache extends HTMLElement {
 
   // One summary feeds button, tile and compact.
   _smallSummary() {
-    const t = this._t, s = this._smallStats;
+    const s = this._smallStats, pl = this._lang === 'pl';
+    const plural = (n, one, few, many) => n === 1 ? one : pl && n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? few : many;
     const read = s && Number.isInteger(s.cacheStorage);
-    const value = read ? `${s.cacheStorage} ${t.statCaches}` : '—';
-    const part = (label, count, unit) => `${label} ${Number.isInteger(count) ? count : '—'}${unit ? ' ' + unit : ''}`;
+    const value = read ? `${s.cacheStorage} ${pl ? plural(s.cacheStorage, 'cache', "cache'y", "cache'y") : plural(s.cacheStorage, 'cache', 'caches', 'caches')}` : '—';
+    const keys = Number.isInteger(s?.localStorage) ? `${s.localStorage} ${pl ? plural(s.localStorage, 'klucz', 'klucze', 'kluczy') : plural(s.localStorage, 'key', 'keys', 'keys')}` : '—';
     // Same text shape before and after the first read, so only the numbers change.
-    const secondary = [part('localStorage', s?.localStorage, t.statKeys), part('Service Workers', s?.serviceWorkers, '')].join(' · ');
+    const secondary = `localStorage ${keys} · Service Workers ${Number.isInteger(s?.serviceWorkers) ? s.serviceWorkers : '—'}`;
     // ok = counts were read; idle = not read yet or this browser has no Cache Storage.
     return { icon: 'mdi:broom', name: this._cardTitle(), value, secondary, state: read ? 'ok' : 'idle' };
   }
@@ -1453,6 +1454,11 @@ class HAPurgeCache extends HTMLElement {
     if (action.kind === 'open-full') {
       this._fullDialog = PC_CARD_LAYOUT.openFullCardDialog(this, 'ha-purge-cache', PC_CARD_LAYOUT.fullConfigFor(this._rawConfig || {}),
         { hass: this._hass, title: this._cardTitle(), language: this._hass?.locale?.language || this._hass?.language });
+      // Actions in the dialog change this browser's storage: read the counts again on close.
+      if (this._fullDialog && this._fullDialog !== this._watchedDialog) {
+        this._watchedDialog = this._fullDialog;
+        this._fullDialog.addEventListener('closed', () => this._refreshSmallStats(), { once: true });
+      }
       return !!this._fullDialog;
     }
     return PC_CARD_LAYOUT.fireTapAction(this, action);

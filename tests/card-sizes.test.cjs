@@ -96,7 +96,17 @@ test('the small card never opens a cache and never polls',async()=>{
 test('Polish summary uses the localized name and units',async()=>{
   const e=env();try{
     const card=e.make({variant:'button'},{h:e.hass({language:'pl',locale:{language:'pl'}})});await wait();
-    assert.match(text(card),/Wyczyść Cache/);assert.match(text(card),/2 cache'y/);assert.match(text(card),/2 kluczy/);
+    assert.match(text(card),/Wyczyść Cache/);assert.match(text(card),/2 cache'y/);assert.match(text(card),/localStorage 2 klucze/);
+    for(let i=0;i<3;i++)e.w.localStorage.setItem('synthetic-p'+i,'1');e.w.dispatchEvent(new e.w.StorageEvent('storage'));await wait();
+    assert.match(text(card),/localStorage 5 kluczy/);
+  }finally{e.close();}
+});
+
+test('English singular for one cache and one key',async()=>{
+  const e=env({caches:['only']});try{
+    e.w.localStorage.removeItem('synthetic-b');
+    const card=e.make({variant:'tile'});await wait();
+    assert.match(text(card),/1 cache(?!s)/);assert.match(text(card),/localStorage 1 key(?!s)/);
   }finally{e.close();}
 });
 
@@ -130,6 +140,10 @@ test('tap opens the full card in a dialog with the same settings, its own title 
     assert.equal(dialog.shadowRoot.querySelector('h2').textContent,'Cache','dialog titled after the small card');
     const next=e.hass({states:{'sensor.z':{}}});
     card.hass=next;assert.equal(full._hass,next,'hass forwarded to the full card');
+    // A clean-up in the dialog changes the counts: closing the dialog reads them again.
+    e.w.caches.keys=async()=>[];
+    dialog.close();await wait();
+    assert.match(card.shadowRoot.querySelector('.hat-l-value').textContent,/^0 caches$/);
   }finally{e.close();}
 });
 
