@@ -8,6 +8,7 @@
 - The visual editor sets the size, style and tap actions on Home Assistant's own form.
 - Card sizes come from the shared HA Tools card layout 1.0.3; CI checks that the embedded copy matches the reviewed source.
 - The card picker links the documentation, and the browser console shows the loaded version.
+- README: card sizes with synthetic screenshots; existing screenshots re-encoded to about a third of their size.
 
 ## 4.3.2 (2026-12-05)
 

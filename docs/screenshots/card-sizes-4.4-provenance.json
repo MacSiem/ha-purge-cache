@@ -1,0 +1,22 @@
+{
+  "synthetic": true,
+  "version": "4.4.0",
+  "frontend_sha256": "9173f9901992256fd87a33c4f236af4fc3b48fafd88fbdd75fcdf50efde3dbdf",
+  "environment": "Separate test Home Assistant 2026.12.0 in a local container (not a household instance), default theme, sections view; synthetic browser data in a throwaway browser profile (three qa-synthetic localStorage keys, one pc-qa-synthetic cache)",
+  "capture": "Chrome via Playwright, viewport 390x844 at 2x (dark) and 1280x900 at 1x (light), administrator account; pixel-only crop and palette quantization with pngquant (--quality=70-95 --speed 1 --strip); no UI restyling",
+  "images": [
+    {
+      "image": "docs/screenshots/card-sizes-4.4-dark-390.png",
+      "source_capture_sha256": "5dbde5e4044ae3911d7dfb41bc737c263552fe4bdca431ce763e785987cd444e",
+      "crop": "780x610 at y=150",
+      "sha256": "e183a5ffc443153b3ffcf92b3c7e8a74fa50a8bc4364d784624f40fbf53b33ac"
+    },
+    {
+      "image": "docs/screenshots/card-sizes-4.4-light-1280.png",
+      "source_capture_sha256": "fbfdc26febe6f5c51cf0c8050d92cf99c664dba470b34be5deac05cb6a64b3b6",
+      "crop": "990x170 at x=275 y=75",
+      "sha256": "7f2091bd71fd7825e31f7a4457121b4911aa499ec26cd2ddf4eeb72f128b79a4"
+    }
+  ],
+  "scope": "README documentation screenshots of the small card sizes. The 4.3.2 full-card screenshots stay valid: the full card is pixel-identical in 4.4.0 and were only re-encoded with the same pngquant settings."
+}

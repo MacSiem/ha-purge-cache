@@ -63,6 +63,46 @@ Home Assistant 2026.12.0 with synthetic browser data. "Clear caches only" remove
 all four caches and confirmed it by reading Cache Storage again; Service Workers had
 nothing to remove.
 
+## Card sizes
+
+![Purge Cache as buttons, tiles and a compact card on a phone (dark theme)](docs/screenshots/card-sizes-4.4-dark-390.png)
+
+![Purge Cache sizes on a wide screen (light theme)](docs/screenshots/card-sizes-4.4-light-1280.png)
+
+*Captured with version 4.4.0 in a separate test Home Assistant with synthetic
+browser data. [Capture details](docs/screenshots/card-sizes-4.4-provenance.json).*
+
+Like the other HA Tools cards, Purge Cache can sit on a dashboard as a small
+card. Set **Card size** in the visual editor, or `variant` in YAML:
+
+- `button` and `tile`: one row with the icon, the name and the number of Cache
+  Storage caches in this browser; on wider cards also localStorage keys and
+  Service Workers.
+- `compact`: the name and number of caches on one line, localStorage keys and
+  Service Workers below.
+- No `variant` (or `full`): the full Purge Cache, exactly as before.
+
+Tap a small card to open the full Purge Cache in a window (a full-screen sheet on
+phones) with the same settings. Every clean-up action stays there, with its
+confirmation; a small card never deletes anything. Press Esc or Back to close
+the window. Household members see the same card for their own browser.
+
+Small cards count caches without opening them and refresh only when the card
+appears, when you return to the tab or window, and when another tab changes
+storage. Numbers change in place.
+
+```yaml
+type: custom:ha-purge-cache
+variant: button             # button | tile | compact | full
+name: Cache                 # optional label on the small card and the window title
+appearance: pill            # card | flat | pill
+tap_target: full            # full | more-info (with tap_entity) | navigate (with navigation_path)
+hold_action: none           # button only: none | full | more-info | navigate
+```
+
+`compact: true` was never a Purge Cache option; a card that has it keeps the
+full card. Use `variant: compact` for the compact size.
+
 ## Installation
 
 1. Open HACS → Custom repositories.
@@ -89,7 +129,8 @@ No options are required. Optional configuration:
 
 ```yaml
 type: custom:ha-purge-cache
-title: Browser maintenance
+title: Browser maintenance   # default: the tool name in your language
+variant: full                # button | tile | compact | full (see Card sizes)
 show_support: false
 show_help: false
 inspect_cache_entries: false
@@ -100,6 +141,11 @@ inspect_cache_entries: false
 `show_help` controls the help section; the older `show_tips` option is honored when `show_help` is absent. Help starts collapsed on narrow screens; an explicit expanded or collapsed choice is remembered across visits on every screen size. The visual editor exposes these options.
 
 `title` is shown literally and wraps within the card. `show_support: false` hides the optional administrator-only support link. You can also dismiss the instructions and support link in the card; dismissal persists when browser storage is available.
+
+## Updating from 4.3.x
+
+Update through HACS and reload the page. Existing cards keep their look and size;
+the small sizes appear only when you set `variant`.
 
 ## Updating from 4.1.x
 
