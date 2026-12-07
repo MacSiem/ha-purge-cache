@@ -1,5 +1,14 @@
 # Changelog — Purge Cache
 
+## 4.4.0 (2026-12-07)
+
+- New card sizes: `variant: button`, `tile` or `compact` shows a small card with the number of Cache Storage caches, localStorage keys and Service Workers in this browser. A tap opens the full Purge Cache in a dialog with the same settings; all clean-up actions and their confirmations stay there. Tap, hold and double tap can instead open entity details or another view.
+- Without `variant` (or with `variant: full`) the card looks and sizes exactly as before. `compact: true` was never a Purge Cache option and keeps the full card.
+- Small sizes work right after installation, also when Home Assistant connects after the card appears, and the numbers change in place without redrawing the card. They count caches without opening them and never poll.
+- The visual editor sets the size, style and tap actions on Home Assistant's own form.
+- Card sizes come from the shared HA Tools card layout 1.0.3; CI checks that the embedded copy matches the reviewed source.
+- The card picker links the documentation, and the browser console shows the loaded version.
+
 ## 4.3.2 (2026-12-05)
 
 - Action results name each store plainly (Service Workers, Cache Storage) instead of internal API names.
