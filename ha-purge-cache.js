@@ -1,4 +1,4 @@
-/* HA Tools split — ha-purge-cache v4.4.0 (2026-12-07) — single-tool standalone repo */
+/* HA Tools split — ha-purge-cache v4.4.1 (Unreleased) — single-tool standalone repo */
 (function() {
 'use strict';
 
@@ -39,6 +39,92 @@ function createUiV3({ language = 'en' } = {}) {
 }
 
 const _PURGE_LIMIT = 512;
+
+// 4.4.1: the confirmation before an irreversible clean-up says in words what
+// is removed (with counts and size when this browser reports them), what is
+// not affected and that it cannot be undone; the confirm button names the
+// action. Counts come from the card's last read of this browser.
+function _pcPlural(n, pl, forms) {
+  if (!pl) return n === 1 ? forms[0] : forms[1];
+  if (n === 1) return forms[0];
+  const ten = n % 10, hundred = n % 100;
+  return ten >= 2 && ten <= 4 && (hundred < 12 || hundred > 14) ? forms[1] : forms[2];
+}
+const _PC_WORDS = {
+  key: [['key', 'keys'], ['klucz', 'klucze', 'kluczy']],
+  entry: [['entry', 'entries'], ['wpis', 'wpisy', 'wpisów']],
+  cache: [['cache', 'caches'], ['cache', 'cache', 'cache']],
+  worker: [['Service Worker', 'Service Workers'], ['Service Worker', 'Service Workery', 'Service Workerów']],
+};
+function _pcCount(n, word, pl) {
+  let text;
+  try { text = new Intl.NumberFormat(pl ? 'pl-PL' : 'en-US', { useGrouping: 'always' }).format(n); }
+  catch (_) { text = String(n); }
+  return `${text} ${_pcPlural(n, pl, _PC_WORDS[word][pl ? 1 : 0])}`;
+}
+const _pcKnown = value => Number.isInteger(value) && value >= 0;
+function _pcPurgeSummary(kind, stats, pl, key = null) {
+  const ls = stats?.localStorage || {}, ss = stats?.sessionStorage || {};
+  const sw = stats?.serviceWorkers || {}, cs = stats?.cacheStorage || {};
+  const size = store => store.sizeKB != null && Number(store.sizeKB) > 0 ? (pl ? ` (około ${store.sizeKB} KB)` : ` (about ${store.sizeKB} KB)`) : '';
+  const keys = store => _pcKnown(store.count) ? _pcCount(store.count, 'key', pl) : (pl ? 'wszystkie klucze' : 'all keys');
+  const workers = () => sw.unavailable ? (pl ? 'brak Service Workerów (niedostępne w tej przeglądarce)' : 'no Service Workers (not available in this browser)')
+    : _pcKnown(sw.count) ? _pcCount(sw.count, 'worker', pl) : (pl ? 'wszystkie Service Workery' : 'all Service Workers');
+  const entries = Array.isArray(cs.caches) && cs.caches.length && cs.caches.every(item => _pcKnown(item.entries))
+    ? cs.caches.reduce((sum, item) => sum + item.entries, 0) : null;
+  const caches = () => cs.unavailable ? (pl ? 'brak Cache Storage (niedostępne w tej przeglądarce)' : 'no Cache Storage (not available in this browser)')
+    : !_pcKnown(cs.count) ? (pl ? 'całe Cache Storage' : 'all of Cache Storage')
+    : entries != null ? (pl ? `${_pcCount(entries, 'entry', pl)} w ${_pcCount(cs.count, 'cache', pl)} Cache Storage` : `${_pcCount(entries, 'entry', pl)} in ${_pcCount(cs.count, 'cache', pl)} of Cache Storage`)
+    : (pl ? `${_pcCount(cs.count, 'cache', pl)} Cache Storage` : `${_pcCount(cs.count, 'cache', pl)} of Cache Storage`);
+  const loginData = pl
+    ? 'Razem z nimi znika logowanie do Home Assistant w tej przeglądarce, ustawienia paneli i dane, które narzędzia HA Tools trzymają tylko tutaj, np. zapisy Baby Tracker, trace z Trace Viewer i dane Sentence Manager. Najpierw wyeksportuj to, czego potrzebujesz.'
+    : 'This also removes your Home Assistant login in this browser, panel settings and data that HA Tools keep only here, such as Baby Tracker records, Trace Viewer traces and Sentence Manager data. Export what you need first.';
+  const keep = text => `${pl ? 'Bez zmian:' : 'Not affected:'} ${text}`;
+  const final = pl ? 'Tego nie można cofnąć.' : 'This cannot be undone.';
+  let lines, button;
+  switch (kind) {
+    case 'localStorage':
+      lines = [pl ? `Usunie ${keys(ls)} z localStorage w tej przeglądarce${size(ls)}.` : `Removes ${keys(ls)} from localStorage in this browser${size(ls)}.`, loginData,
+        keep(pl ? 'sessionStorage, Service Workers, Cache Storage, inne przeglądarki i urządzenia oraz wszystko, co jest zapisane w Home Assistant.' : 'sessionStorage, Service Workers, Cache Storage, other browsers and devices, and everything stored in Home Assistant.')];
+      button = _pcKnown(ls.count) ? `${pl ? 'Usuń' : 'Remove'} ${keys(ls)}` : (pl ? 'Wyczyść localStorage' : 'Clear localStorage');
+      break;
+    case 'sessionStorage':
+      lines = [pl ? `Usunie ${keys(ss)} danych bieżącej sesji (otwarte formularze, stany tymczasowe)${size(ss)}.` : `Removes ${keys(ss)} of this session's data (open forms, temporary states)${size(ss)}.`,
+        keep(pl ? 'logowanie zwykle zostaje, a także localStorage, Service Workers, Cache Storage i dane w Home Assistant.' : 'your login normally stays, and so do localStorage, Service Workers, Cache Storage and data in Home Assistant.')];
+      button = _pcKnown(ss.count) ? `${pl ? 'Usuń' : 'Remove'} ${keys(ss)}` : (pl ? 'Wyczyść sessionStorage' : 'Clear sessionStorage');
+      break;
+    case 'serviceWorkers':
+      lines = [pl ? `Wyrejestruje ${workers()} tej strony. Przestaną działać po przeładowaniu strony; pierwsze ładowanie może potrwać dłużej.` : `Unregisters ${workers()} of this site. They stop after the page is reloaded; the first load may be slower.`,
+        keep(pl ? 'logowanie, localStorage, sessionStorage i dane w Home Assistant.' : 'your login, localStorage, sessionStorage and data in Home Assistant.')];
+      button = _pcKnown(sw.count) && !sw.unavailable ? `${pl ? 'Wyrejestruj' : 'Unregister'} ${workers()}` : (pl ? 'Wyrejestruj Service Workers' : 'Unregister Service Workers');
+      break;
+    case 'cacheStorage':
+      lines = [pl ? `Usunie ${caches()}. To zwalnia miejsce; pliki zostaną pobrane ponownie, gdy będą potrzebne.` : `Removes ${caches()}. This frees space; the files are downloaded again when needed.`,
+        keep(pl ? 'logowanie, localStorage, sessionStorage, Service Workers i dane w Home Assistant.' : 'your login, localStorage, sessionStorage, Service Workers and data in Home Assistant.')];
+      button = cs.unavailable || !_pcKnown(cs.count) ? (pl ? 'Usuń Cache Storage' : 'Delete Cache Storage')
+        : `${pl ? 'Usuń' : 'Remove'} ${entries != null ? _pcCount(entries, 'entry', pl) : _pcCount(cs.count, 'cache', pl)}`;
+      break;
+    case 'cachesOnly':
+      lines = [pl ? `Wyrejestruje ${workers()} i usunie ${caches()}.` : `Unregisters ${workers()} and removes ${caches()}.`,
+        keep(pl ? 'logowanie, localStorage, sessionStorage, dane HA Tools i dane w Home Assistant.' : 'your login, localStorage, sessionStorage, HA Tools data and data in Home Assistant.')];
+      button = pl ? 'Wyczyść tylko cache' : 'Clear caches only';
+      break;
+    case 'all':
+      lines = [pl ? `Usunie wszystko, co ta strona trzyma w tej przeglądarce: ${keys(ls)} z localStorage${size(ls)}, ${keys(ss)} z sessionStorage, ${workers()} i ${caches()}. Potem pobierze ponownie skrypty narzędzi.` : `Removes everything this site keeps in this browser: ${keys(ls)} from localStorage${size(ls)}, ${keys(ss)} from sessionStorage, ${workers()} and ${caches()}. Then fetches the tool scripts again.`,
+        loginData, pl ? 'Aby zachować dane, wybierz „Wyczyść tylko cache”.' : 'To keep that data, choose “Clear caches only” instead.',
+        keep(pl ? 'dane zapisane w samym Home Assistant (urządzenia, automatyzacje, historia) oraz inne przeglądarki i urządzenia.' : 'data stored in Home Assistant itself (devices, automations, history) and other browsers and devices.')];
+      button = pl ? 'Wyczyść wszystko' : 'Clear everything';
+      break;
+    case 'deleteKey':
+      lines = [pl ? `Usunie klucz „${key}” z localStorage. Zapisane w nim dane lub logowanie mogą przepaść.` : `Removes the key “${key}” from localStorage. The data or login it holds may be lost.`,
+        keep(pl ? 'pozostałe klucze, sessionStorage, Service Workers, Cache Storage i dane w Home Assistant.' : 'the other keys, sessionStorage, Service Workers, Cache Storage and data in Home Assistant.')];
+      button = pl ? 'Usuń klucz' : 'Remove key';
+      break;
+    default:
+      return null;
+  }
+  return { text: [...lines, final].join('\n\n'), button };
+}
 const _PURGE_NAME_LIMIT = 2048;
 const _PURGE_EXCLUSIONS = new Set(['ha-purge-cache-support-dismissed', 'purge-cache-tips-v1.0.0', 'purge-cache-help-open-v1']);
 
@@ -550,7 +636,7 @@ function _localSupportDismissed() { try { return localStorage.getItem(_LOCAL_SUP
 function _bindLocalSupportDismiss(root) { root.querySelector('.support-dismiss')?.addEventListener('click', () => { try { localStorage.setItem(_LOCAL_SUPPORT_KEY, '1'); } catch (_) {} root.querySelector('.donate-section[data-source="own-card"]')?.remove(); }); }
 /* ============================================================ */
 
-// Provenance: ha-tools-shared shared/ha-tools-card-layout.js 1.0.3 SHA256 23dc9e1be8262e1f655f74cdb2d1e1de19738d269f8810832cf1f5a31af2a9a5
+// Provenance: ha-tools-shared shared/ha-tools-card-layout.js 1.0.3 SHA256 45e4c96468c05c4225e7baae58ec27b3c5b5a34ce98ee563c569f4849acfed14
 // BEGIN VENDORED ha-tools-card-layout.js
 // HA Tools card layout DB1 1.0.3 (ha-tools-shared shared/ha-tools-card-layout.js):
 // variants, sections grid, appearance, tap/hold/double actions, small-card
@@ -1142,7 +1228,7 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
     const line = showState && (s.value || s.secondary) ? `<span class="hat-l-line">${s.value ? `<span class="hat-l-value">${esc(s.value)}</span>` : ''}${s.secondary && variant !== 'compact' ? `<span class="hat-l-secondary">${esc(s.secondary)}</span>` : ''}</span>` : '';
     const main = `<div class="hat-l-main" role="button" tabindex="0" data-hat-open data-hat-name="${esc(dialogName)}" aria-label="${esc(spoken || name || icon)}">`
       + (showIcon ? `<span class="hat-l-icon" aria-hidden="true"><ha-icon icon="${esc(icon)}"></ha-icon></span>` : '')
-      + `<span class="hat-l-text">${showName && name ? `<span class="hat-l-name">${esc(name)}</span>` : ''}${line}</span></div>`;
+      + `<span class="hat-l-text">${showName && name ? `<span class="hat-l-name" title="${esc(name)}">${esc(name)}</span>` : ''}${line}</span></div>`;
     const summaryRow = variant === 'compact' && showState && s.secondary ? `<div class="hat-l-summary">${esc(s.secondary)}</div>` : '';
     const buttons = actions.length ? `<div class="hat-l-actions">${actions.map(a => `<button type="button" data-hat-action="${esc(a.id)}" aria-label="${esc(a.label)}"${variant === 'button' ? ` title="${esc(a.label)}"` : ''}${a.disabled ? ' disabled' : ''}>${a.icon ? `<ha-icon icon="${esc(a.icon)}" aria-hidden="true"></ha-icon>` : ''}<span class="hat-l-action-label">${esc(a.label)}</span></button>`).join('')}</div>` : '';
     return `<div class="hat-l" data-variant="${variant}" data-appearance="${esc(APPEARANCES.includes(n.appearance) ? n.appearance : 'card')}" data-state="${s.state}"${style ? ` style="${esc(style)}"` : ''}>${main}${summaryRow}${buttons}</div>`;
@@ -1491,7 +1577,7 @@ class HAPurgeCache extends HTMLElement {
     this._visibilityEvent = () => this._overviewEvent();
   }
 
-  _confirm(message, onConfirm, keyName = null) {
+  _confirm(message, onConfirm) {
     if (!this.isConnected || !this._authorized() || this._operationPromise || this._pendingEffects.size || this._reloadTimer) return;
     this._confirmToken = this._token();
     const overlay = this.shadowRoot?.querySelector('#confirm-overlay');
@@ -1500,19 +1586,39 @@ class HAPurgeCache extends HTMLElement {
     msgEl.textContent = message;
     overlay.style.display = 'flex';
     this._pendingConfirm = onConfirm;
-    this._confirmKeyName = keyName;
     this._confirmReviewedReload = message === this._reviewedReloadMessage();
     this._confirmOrigin = this.shadowRoot.activeElement;
     this.shadowRoot.querySelector('#confirm-cancel').focus();
   }
 
+  // Confirmation for an irreversible clean-up: the summary and the button
+  // label follow the action and the current language.
+  _confirmPurge(kind, onConfirm, key = null) {
+    const summary = _pcPurgeSummary(kind, this._stats, this._lang === 'pl', key);
+    if (!summary) return;
+    this._confirm(summary.text, onConfirm);
+    if (!this._pendingConfirm) return;
+    this._confirmKind = { kind, key };
+    const ok = this.shadowRoot.querySelector('#confirm-ok');
+    if (ok) ok.textContent = summary.button;
+  }
+
+  _refreshPurgeConfirm() {
+    if (!this._confirmKind || !this._pendingConfirm) return;
+    const summary = _pcPurgeSummary(this._confirmKind.kind, this._stats, this._lang === 'pl', this._confirmKind.key);
+    this.shadowRoot.querySelector('#confirm-msg').textContent = summary.text;
+    this.shadowRoot.querySelector('#confirm-ok').textContent = summary.button;
+  }
+
   _closeConfirm(restoreFocus = true) {
     const overlay = this.shadowRoot?.querySelector('#confirm-overlay');
     if (overlay) overlay.style.display = 'none';
+    this._confirmKind = null;
+    const ok = this.shadowRoot?.querySelector('#confirm-ok');
+    if (ok) ok.textContent = this._lang === 'pl' ? 'Wyczyść' : 'Confirm';
     const origin = this._confirmOrigin;
     this._pendingConfirm = null;
     this._confirmToken = null;
-    this._confirmKeyName = null;
     this._confirmReviewedReload = false;
     this._confirmOrigin = null;
     const message = this.shadowRoot?.querySelector('#confirm-msg');
@@ -1566,11 +1672,6 @@ class HAPurgeCache extends HTMLElement {
         statEntries: 'wpis\u00F3w',
         statScripts: 'skrypt\u00F3w',
         deleteKey: 'Usu\u0144 ten klucz',
-        confirmLS: 'Wyczy\u015Bci\u0107 localStorage?\n\n\u26A0\uFE0F Utracisz token logowania, ustawienia oraz lokalne rekordy Baby Tracker i zapisane trace z Trace Viewer oraz dane Sentence Manager. Dane bez kopii w HA mog\u0105 przepa\u015B\u0107.\n\nWybierz „Wyczy\u015B\u0107 tylko cache”, aby je zachowa\u0107. Kontynuowa\u0107?',
-        confirmSS: 'Wyczy\u015Bci\u0107 sessionStorage?\n\n\u{1F4CB} Utracone dane:\n\u2022 Dane bie\u017C\u0105cej sesji (formularze, stany tymczasowe)\n\u2022 Logowanie HA zwykle pozostaje\n\nCzy kontynuowa\u0107?',
-        confirmSW: 'Wyrejestrowa\u0107 Service Workers?\n\n\u2699\uFE0F Efekt:\n\u2022 Usuwa rejestracje; przeładuj stronę, aby zakończyć działanie workerów\n\u2022 Logowanie i zapisane dane przeglądarki pozostają\n\u2022 Mo\u017Ce spowolni\u0107 pierwsze \u0142adowanie\n\nCzy kontynuowa\u0107?',
-        confirmCS: 'Usun\u0105\u0107 Cache Storage?\n\n\u{1F4E6} Efekt:\n\u2022 Usuni\u0119cie cache API przegl\u0105darki\n\u2022 Logowanie i zapisane dane przeglądarki pozostają\n\u2022 Zwolni miejsce\n\nCzy kontynuowa\u0107?',
-        confirmAll: '\u{1F9F9} Wyczy\u015Bci\u0107 WSZYSTKO?\n\n\u26A0\uFE0F Nieodwracalnie usuniesz lokalne dane, w tym zapisy Baby Tracker, zapisane trace z Trace Viewer, dane Sentence Manager, ustawienia i token logowania HA. Dane, kt\u00F3re istniej\u0105 tylko w tej przegl\u0105darce, mog\u0105 przepa\u015B\u0107.\n\nZamiast tego wybierz „Wyczy\u015B\u0107 tylko cache”, aby zachowa\u0107 dane.\n\nKontynuowa\u0107 pe\u0142ny reset?',
         confirmHardReload: 'Wykona\u0107 Hard Reload?\n\nStrona zostanie ca\u0142kowicie prze\u0142adowana.\nNiezapisane dane mog\u0105 zosta\u0107 utracone.\n\nCzy kontynuowa\u0107?',
         logLsCleared: (n) => `\u2705 localStorage wyczyszczony (${n} kluczy usuni\u0119tych)`,
         logLsFailed: (n) => `\u26A0\uFE0F localStorage nie zosta\u0142 w pe\u0142ni wyczyszczony (${n} kluczy pozosta\u0142o)`,
@@ -1582,13 +1683,12 @@ class HAPurgeCache extends HTMLElement {
         logCsError: (msg) => `\u274C B\u0142\u0105d Cache: ${msg}`,
         logSwUnavailable: '\u2139\uFE0F Service Workers niedost\u0119pne (wymaga obsługi w przeglądarce oraz HTTPS/localhost). Pomini\u0119to.',
         logCsUnavailable: '\u2139\uFE0F Cache Storage API niedost\u0119pne (wymaga obsługi w przeglądarce oraz HTTPS/localhost). Pomini\u0119to.',
-        statUnavailable: 'niedostępne',
+        statUnavailable: 'Brak danych',
         statReadFailed: 'Błąd odczytu',
         logNoPanel: 'Nie znaleziono załadowanych skryptów HA Tools',
         logToolsReloaded: (n, t) => `${n === t ? '\u2705' : '\u26A0'} Pobrano ponownie ${n}/${t} skrypt\u00F3w narz\u0119dzi (cache: reload)`,
         logStorageError: (msg) => `Błąd pamięci przeglądarki: ${msg}`,
         logPurgeIncomplete: 'Czyszczenie niepełne. Błędy pozostają widoczne; ponów akcję lub przeładuj ręcznie.',
-        confirmKey: (key) => `Usunąć klucz ${key}? Zapisane dane lub logowanie mogą przepaść. Anuluj, aby je zachować.`,
         logPurgeStart: '\u{1F9F9} Rozpoczynam pe\u0142ne czyszczenie...',
         logPurgeDone: '\u{1F389} Gotowe! Przejrzyj wynik.',
         logHardReload: '\u{1F504} Hard reload za 1s...',
@@ -1632,11 +1732,6 @@ class HAPurgeCache extends HTMLElement {
         statEntries: 'entries',
         statScripts: 'scripts',
         deleteKey: 'Delete this key',
-        confirmLS: 'Clear localStorage?\n\n\u26A0\uFE0F You will lose your login token, settings, local Baby Tracker records, saved Trace Viewer traces and Sentence Manager data. Data without a copy in HA may be lost.\n\nChoose “Clear caches only” to keep them. Continue?',
-        confirmSS: 'Clear sessionStorage?\n\n\u{1F4CB} Data that will be lost:\n\u2022 Current session data (forms, temporary states)\n\u2022 HA login normally remains; other session data is deleted\n\nContinue?',
-        confirmSW: 'Unregister Service Workers?\n\n\u2699\uFE0F Effect:\n\u2022 Removes worker registrations; reload the page to stop active control\n\u2022 Login and saved browser data remain\n\u2022 May slow down first load\n\nContinue?',
-        confirmCS: 'Delete Cache Storage?\n\n\u{1F4E6} Effect:\n\u2022 Removes entries stored in Cache Storage\n\u2022 Login and saved browser data remain\n\u2022 Frees up space\n\nContinue?',
-        confirmAll: '\u{1F9F9} Clear EVERYTHING?\n\n\u26A0\uFE0F This permanently removes browser-local data, including Baby Tracker records, saved Trace Viewer traces, Sentence Manager data, settings and your HA login token. Data stored only in this browser may be lost.\n\nChoose “Clear caches only” instead to keep that data.\n\nContinue with a full reset?',
         confirmHardReload: 'Perform Hard Reload?\n\nThe page will be fully reloaded.\nUnsaved data may be lost.\n\nContinue?',
         logLsCleared: (n) => `\u2705 localStorage cleared (${n} keys deleted)`,
         logLsFailed: (n) => `\u26A0\uFE0F localStorage not fully cleared (${n} keys remain)`,
@@ -1648,13 +1743,12 @@ class HAPurgeCache extends HTMLElement {
         logCsError: (msg) => `\u274C Cache error: ${msg}`,
         logSwUnavailable: '\u2139\uFE0F Service Workers unavailable (requires browser support and HTTPS/localhost). Skipped.',
         logCsUnavailable: '\u2139\uFE0F Cache Storage API unavailable (requires browser support and HTTPS/localhost). Skipped.',
-        statUnavailable: 'unavailable',
+        statUnavailable: 'No data',
         statReadFailed: 'Read failed',
         logNoPanel: 'No loaded HA Tools scripts found',
         logToolsReloaded: (n, t) => `${n === t ? '\u2705' : '\u26A0'} Refetched ${n}/${t} tool scripts (cache: reload)`,
         logStorageError: (msg) => `Browser storage error: ${msg}`,
         logPurgeIncomplete: 'Cleanup incomplete. Errors remain visible; retry the action or reload manually.',
-        confirmKey: (key) => `Delete key ${key}? Saved data or login may be lost. Cancel to keep it.`,
         logPurgeStart: '\u{1F9F9} Starting full purge...',
         logPurgeDone: '\u{1F389} Done! Review the result.',
         logHardReload: '\u{1F504} Hard reload in 1s...',
@@ -1723,12 +1817,10 @@ class HAPurgeCache extends HTMLElement {
     root.querySelector("#confirm-cancel").textContent = polish ? "Anuluj" : "Cancel";
     root.querySelector("#confirm-ok").textContent = polish ? "Wyczyść" : "Confirm";
     const message = root.querySelector("#confirm-msg");
-    const key = ["confirmLS", "confirmSS", "confirmSW", "confirmCS", "confirmAll", "confirmHardReload"]
-      .find(key => message.textContent === previousText[key]);
-    if (key) message.textContent = t[key];
+    if (message.textContent === previousText.confirmHardReload) message.textContent = t.confirmHardReload;
     if (this._confirmReviewedReload) message.textContent = this._reviewedReloadMessage();
     root.querySelectorAll("[data-selected-scope]").forEach(node => { node.textContent = polish ? "Wybrany zakres: wynik poniżej" : "Selected scope: result below"; });
-    if (this._confirmKeyName != null) message.textContent = t.confirmKey(this._confirmKeyName);
+    this._refreshPurgeConfirm();
     this._renderResult();
   }
 
@@ -2030,7 +2122,7 @@ class HAPurgeCache extends HTMLElement {
         if (size.textContent !== fresh.querySelector('.key-size').textContent) size.textContent = fresh.querySelector('.key-size').textContent;
       } else {
         freshButton.addEventListener('click', () => {
-          this._confirm(this._t.confirmKey(key), () => this._runSelected('deleteKey', ['localStorage'], key), key);
+          this._confirmPurge('deleteKey', () => this._runSelected('deleteKey', ['localStorage'], key), key);
         });
         container.append(fresh);
         existing.set(key, fresh);
@@ -2521,10 +2613,21 @@ class HAPurgeCache extends HTMLElement {
     }, 1000);
   }
 
+  // Log time in the user's Home Assistant clock: a 12-hour clock shows the hour like Home Assistant
+  // ("9:00:05 PM"), a 24-hour clock keeps two digits ("09:00:05").
+  _logTime(date = new Date()) {
+    const language = this._lang === 'pl' ? 'pl-PL' : 'en-US', format = this._hass?.locale?.time_format;
+    let cycle = format === '12' ? 'h12' : format === '24' ? 'h23' : undefined;
+    if (!cycle) try { cycle = new Intl.DateTimeFormat(language, { hour: 'numeric' }).resolvedOptions().hourCycle; } catch (_) { cycle = 'h23'; }
+    const twelve = cycle === 'h11' || cycle === 'h12';
+    try { return new Intl.DateTimeFormat(language, { hour: twelve ? 'numeric' : '2-digit', minute: '2-digit', second: '2-digit', hourCycle: twelve ? 'h12' : 'h23' }).format(date); }
+    catch (_) { return date.toLocaleTimeString(language); }
+  }
+
   _addLog(msg, type = 'info') {
     const logEl = this.shadowRoot?.querySelector('#action-log');
     if (!logEl || !this._authorized()) return;
-    const time = new Date().toLocaleTimeString(this._lang === 'pl' ? 'pl-PL' : 'en-US');
+    const time = this._logTime();
     const typeClass = type === 'success' ? 'log-success' : type === 'error' ? 'log-error' : 'log-info';
     const entry = document.createElement('div');
     entry.className = `log-entry ${typeClass}`;
@@ -3019,7 +3122,7 @@ ${createUiV3({ language: this._lang }).css}
             <div class="log-section">
               <div class="log-header" data-locale-text="logHeader">${t.logHeader}</div>
               <div id="action-log">
-                <div class="log-entry log-info"><span class="log-time">${new Date().toLocaleTimeString(this._lang === 'pl' ? 'pl-PL' : 'en-US')}</span> ${t.logReady}</div>
+                <div class="log-entry log-info"><span class="log-time">${this._logTime()}</span> ${t.logReady}</div>
               </div>
             </div>
           </div>
@@ -3111,13 +3214,13 @@ ${createUiV3({ language: this._lang }).css}
     });
 
     // Bind events (with custom confirmation for destructive actions)
-    this.shadowRoot.querySelector('#btn-purge-ls').addEventListener('click', () => this._confirm(this._t.confirmLS, () => this._purgeLocalStorage()));
-    this.shadowRoot.querySelector('#btn-purge-ss').addEventListener('click', () => this._confirm(this._t.confirmSS, () => this._purgeSessionStorage()));
-    this.shadowRoot.querySelector('#btn-purge-sw').addEventListener('click', () => this._confirm(this._t.confirmSW, () => this._purgeServiceWorkers()));
-    this.shadowRoot.querySelector('#btn-purge-cs').addEventListener('click', () => this._confirm(this._t.confirmCS, () => this._purgeCacheStorage()));
+    this.shadowRoot.querySelector('#btn-purge-ls').addEventListener('click', () => this._confirmPurge('localStorage', () => this._purgeLocalStorage()));
+    this.shadowRoot.querySelector('#btn-purge-ss').addEventListener('click', () => this._confirmPurge('sessionStorage', () => this._purgeSessionStorage()));
+    this.shadowRoot.querySelector('#btn-purge-sw').addEventListener('click', () => this._confirmPurge('serviceWorkers', () => this._purgeServiceWorkers()));
+    this.shadowRoot.querySelector('#btn-purge-cs').addEventListener('click', () => this._confirmPurge('cacheStorage', () => this._purgeCacheStorage()));
     this.shadowRoot.querySelector('#btn-reload-tools').addEventListener('click', () => this._forceReloadTools());
-    this.shadowRoot.querySelector('#btn-purge-all').addEventListener('click', () => this._confirm(this._t.confirmAll, () => this._purgeAll()));
-    this.shadowRoot.querySelector('#btn-purge-caches').addEventListener('click', () => this._purgeCachesOnly());
+    this.shadowRoot.querySelector('#btn-purge-all').addEventListener('click', () => this._confirmPurge('all', () => this._purgeAll()));
+    this.shadowRoot.querySelector('#btn-purge-caches').addEventListener('click', () => this._confirmPurge('cachesOnly', () => this._purgeCachesOnly()));
     this.shadowRoot.querySelector('#btn-hard-reload').addEventListener('click', () => this._confirm(this._actionResult ? this._reviewedReloadMessage() : this._t.confirmHardReload, () => this._hardReload(true)));
 
     // Toggle LS keys
@@ -3152,7 +3255,7 @@ ${createUiV3({ language: this._lang }).css}
 if (!customElements.get('ha-purge-cache')) {
   customElements.define('ha-purge-cache', HAPurgeCache);
   console.info(
-    '%c  HA-PURGE-CACHE  %c v4.4.0 ',
+    '%c  HA-PURGE-CACHE  %c v4.4.1 ',
     'background: #1976d2; color: #fff; font-weight: bold; padding: 2px 6px; border-radius: 4px 0 0 4px;',
     'background: #e3f2fd; color: #1976d2; font-weight: bold; padding: 2px 6px; border-radius: 0 4px 4px 0;'
   );

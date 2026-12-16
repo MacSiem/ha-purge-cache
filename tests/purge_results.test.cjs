@@ -278,7 +278,8 @@ test('locale refresh preserves confirmation and editor changes preserve unknown 
  const f = await setup(); try {
   f.root.querySelector('#btn-purge-ls').click(); const callback = f.card._pendingConfirm;
   f.card.hass = { ...f.card._hass, language: 'pl-PL' };
-  assert.equal(f.card._pendingConfirm, callback); assert.equal(f.root.querySelector('#confirm-msg').textContent, f.card._t.confirmLS);
+  assert.equal(f.card._pendingConfirm, callback); assert.match(f.root.querySelector('#confirm-msg').textContent, /^Usunie .* z localStorage w tej przeglądarce[\s\S]*Tego nie można cofnąć\.$/);
+  assert.match(f.root.querySelector('#confirm-ok').textContent, /^Usuń /);
   const editor = f.w.document.createElement('ha-purge-cache-editor'); editor.setConfig({ title: 'A', custom_future: { preserved: true } });
   let updated; editor.addEventListener('config-changed', event => { updated = event.detail.config; });
   const input = editor.shadowRoot.querySelector('#cf_title'); input.value = 'B'; input.dispatchEvent(new f.w.Event('input'));

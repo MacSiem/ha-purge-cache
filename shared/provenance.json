@@ -2,9 +2,9 @@
   "schema": 1,
   "sources": {
     "ha-tools-card-layout.js": {
-      "sha256": "23dc9e1be8262e1f655f74cdb2d1e1de19738d269f8810832cf1f5a31af2a9a5",
+      "sha256": "45e4c96468c05c4225e7baae58ec27b3c5b5a34ce98ee563c569f4849acfed14",
       "supplied_from": "ha-tools-shared/shared/ha-tools-card-layout.js@d057bff (1.0.3)",
-      "local_extension": "None: exact canonical module (button, tile and compact sizes, full-card dialog, ha-form editor schema)."
+      "local_extension": "Purge Cache 4.4.1: the full name in the title of a cut-off button/tile name, the same copy as Energy Optimizer 4.1.2; goes to ha-tools-shared 1.0.4."
     }
   },
   "runtime_normalization": {
