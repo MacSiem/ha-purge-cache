@@ -196,8 +196,9 @@ test('legacy compact: true without variant keeps the full card and grid; only va
 
 test('vendored card layout is the canonical 1.0.3 module, once, inside the closure, without a VERSION constant',()=>{
   const raw=fs.readFileSync('shared/ha-tools-card-layout.js');
-  assert.equal(crypto.createHash('sha256').update(raw).digest('hex'),'23dc9e1be8262e1f655f74cdb2d1e1de19738d269f8810832cf1f5a31af2a9a5');
-  assert.match(SOURCE,/\/\/ Provenance: ha-tools-shared shared\/ha-tools-card-layout\.js 1\.0\.3 SHA256 23dc9e1be8262e1f655f74cdb2d1e1de19738d269f8810832cf1f5a31af2a9a5\n\/\/ BEGIN VENDORED ha-tools-card-layout\.js\n/);
+  // d057bff plus the full name in the title of a cut-off button/tile name (Energy Optimizer 4.1.2 copy; goes to ha-tools-shared 1.0.4).
+  assert.equal(crypto.createHash('sha256').update(raw).digest('hex'),'45e4c96468c05c4225e7baae58ec27b3c5b5a34ce98ee563c569f4849acfed14');
+  assert.match(SOURCE,/\/\/ Provenance: ha-tools-shared shared\/ha-tools-card-layout\.js 1\.0\.3 SHA256 45e4c96468c05c4225e7baae58ec27b3c5b5a34ce98ee563c569f4849acfed14\n\/\/ BEGIN VENDORED ha-tools-card-layout\.js\n/);
   assert.equal(SOURCE.split('function createCardLayoutV1(').length,2);
   assert.doesNotMatch(SOURCE,/const VERSION\s*=\s*['"]\d+\.\d+\.\d+/);
   const e=env();try{assert.equal(typeof e.w.createCardLayoutV1,'undefined');}finally{e.close();}

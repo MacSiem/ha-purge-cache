@@ -7,6 +7,12 @@
 - A double tap on the confirm button runs the clean-up once; Cancel and Esc close the question, change nothing and return focus to the button you pressed.
 - Household members keep using the card as before: it only acts on their own browser, so no action is reserved for administrators.
 
+**Fixed**
+
+- Service Workers and Cache Storage that the browser does not offer show **No data** (Polish: **Brak danych**) instead of a raw "unavailable".
+- Times in the action log follow the Home Assistant clock: "9:00:05 PM" on a 12-hour clock, "09:00:05" on a 24-hour clock, also in English with a 24-hour setting.
+- A name that is cut off on a Button or Tile shows in full when you point at it. (The same change goes to the shared card layout module, ha-tools-shared 1.0.4.)
+
 ## 4.4.0 (2026-12-07)
 
 - New card sizes: `variant: button`, `tile` or `compact` shows a small card with the number of Cache Storage caches, localStorage keys and Service Workers in this browser. A tap opens the full Purge Cache in a dialog with the same settings; all clean-up actions and their confirmations stay there. Tap, hold and double tap can instead open entity details or another view.

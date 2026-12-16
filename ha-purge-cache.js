@@ -636,7 +636,7 @@ function _localSupportDismissed() { try { return localStorage.getItem(_LOCAL_SUP
 function _bindLocalSupportDismiss(root) { root.querySelector('.support-dismiss')?.addEventListener('click', () => { try { localStorage.setItem(_LOCAL_SUPPORT_KEY, '1'); } catch (_) {} root.querySelector('.donate-section[data-source="own-card"]')?.remove(); }); }
 /* ============================================================ */
 
-// Provenance: ha-tools-shared shared/ha-tools-card-layout.js 1.0.3 SHA256 23dc9e1be8262e1f655f74cdb2d1e1de19738d269f8810832cf1f5a31af2a9a5
+// Provenance: ha-tools-shared shared/ha-tools-card-layout.js 1.0.3 SHA256 45e4c96468c05c4225e7baae58ec27b3c5b5a34ce98ee563c569f4849acfed14
 // BEGIN VENDORED ha-tools-card-layout.js
 // HA Tools card layout DB1 1.0.3 (ha-tools-shared shared/ha-tools-card-layout.js):
 // variants, sections grid, appearance, tap/hold/double actions, small-card
@@ -1228,7 +1228,7 @@ background:var(--hat-l-bg);border:var(--hat-l-border);border-radius:var(--hat-l-
     const line = showState && (s.value || s.secondary) ? `<span class="hat-l-line">${s.value ? `<span class="hat-l-value">${esc(s.value)}</span>` : ''}${s.secondary && variant !== 'compact' ? `<span class="hat-l-secondary">${esc(s.secondary)}</span>` : ''}</span>` : '';
     const main = `<div class="hat-l-main" role="button" tabindex="0" data-hat-open data-hat-name="${esc(dialogName)}" aria-label="${esc(spoken || name || icon)}">`
       + (showIcon ? `<span class="hat-l-icon" aria-hidden="true"><ha-icon icon="${esc(icon)}"></ha-icon></span>` : '')
-      + `<span class="hat-l-text">${showName && name ? `<span class="hat-l-name">${esc(name)}</span>` : ''}${line}</span></div>`;
+      + `<span class="hat-l-text">${showName && name ? `<span class="hat-l-name" title="${esc(name)}">${esc(name)}</span>` : ''}${line}</span></div>`;
     const summaryRow = variant === 'compact' && showState && s.secondary ? `<div class="hat-l-summary">${esc(s.secondary)}</div>` : '';
     const buttons = actions.length ? `<div class="hat-l-actions">${actions.map(a => `<button type="button" data-hat-action="${esc(a.id)}" aria-label="${esc(a.label)}"${variant === 'button' ? ` title="${esc(a.label)}"` : ''}${a.disabled ? ' disabled' : ''}>${a.icon ? `<ha-icon icon="${esc(a.icon)}" aria-hidden="true"></ha-icon>` : ''}<span class="hat-l-action-label">${esc(a.label)}</span></button>`).join('')}</div>` : '';
     return `<div class="hat-l" data-variant="${variant}" data-appearance="${esc(APPEARANCES.includes(n.appearance) ? n.appearance : 'card')}" data-state="${s.state}"${style ? ` style="${esc(style)}"` : ''}>${main}${summaryRow}${buttons}</div>`;
@@ -1683,7 +1683,7 @@ class HAPurgeCache extends HTMLElement {
         logCsError: (msg) => `\u274C B\u0142\u0105d Cache: ${msg}`,
         logSwUnavailable: '\u2139\uFE0F Service Workers niedost\u0119pne (wymaga obsługi w przeglądarce oraz HTTPS/localhost). Pomini\u0119to.',
         logCsUnavailable: '\u2139\uFE0F Cache Storage API niedost\u0119pne (wymaga obsługi w przeglądarce oraz HTTPS/localhost). Pomini\u0119to.',
-        statUnavailable: 'niedostępne',
+        statUnavailable: 'Brak danych',
         statReadFailed: 'Błąd odczytu',
         logNoPanel: 'Nie znaleziono załadowanych skryptów HA Tools',
         logToolsReloaded: (n, t) => `${n === t ? '\u2705' : '\u26A0'} Pobrano ponownie ${n}/${t} skrypt\u00F3w narz\u0119dzi (cache: reload)`,
@@ -1743,7 +1743,7 @@ class HAPurgeCache extends HTMLElement {
         logCsError: (msg) => `\u274C Cache error: ${msg}`,
         logSwUnavailable: '\u2139\uFE0F Service Workers unavailable (requires browser support and HTTPS/localhost). Skipped.',
         logCsUnavailable: '\u2139\uFE0F Cache Storage API unavailable (requires browser support and HTTPS/localhost). Skipped.',
-        statUnavailable: 'unavailable',
+        statUnavailable: 'No data',
         statReadFailed: 'Read failed',
         logNoPanel: 'No loaded HA Tools scripts found',
         logToolsReloaded: (n, t) => `${n === t ? '\u2705' : '\u26A0'} Refetched ${n}/${t} tool scripts (cache: reload)`,
@@ -2613,10 +2613,21 @@ class HAPurgeCache extends HTMLElement {
     }, 1000);
   }
 
+  // Log time in the user's Home Assistant clock: a 12-hour clock shows the hour like Home Assistant
+  // ("9:00:05 PM"), a 24-hour clock keeps two digits ("09:00:05").
+  _logTime(date = new Date()) {
+    const language = this._lang === 'pl' ? 'pl-PL' : 'en-US', format = this._hass?.locale?.time_format;
+    let cycle = format === '12' ? 'h12' : format === '24' ? 'h23' : undefined;
+    if (!cycle) try { cycle = new Intl.DateTimeFormat(language, { hour: 'numeric' }).resolvedOptions().hourCycle; } catch (_) { cycle = 'h23'; }
+    const twelve = cycle === 'h11' || cycle === 'h12';
+    try { return new Intl.DateTimeFormat(language, { hour: twelve ? 'numeric' : '2-digit', minute: '2-digit', second: '2-digit', hourCycle: twelve ? 'h12' : 'h23' }).format(date); }
+    catch (_) { return date.toLocaleTimeString(language); }
+  }
+
   _addLog(msg, type = 'info') {
     const logEl = this.shadowRoot?.querySelector('#action-log');
     if (!logEl || !this._authorized()) return;
-    const time = new Date().toLocaleTimeString(this._lang === 'pl' ? 'pl-PL' : 'en-US');
+    const time = this._logTime();
     const typeClass = type === 'success' ? 'log-success' : type === 'error' ? 'log-error' : 'log-info';
     const entry = document.createElement('div');
     entry.className = `log-entry ${typeClass}`;
@@ -3111,7 +3122,7 @@ ${createUiV3({ language: this._lang }).css}
             <div class="log-section">
               <div class="log-header" data-locale-text="logHeader">${t.logHeader}</div>
               <div id="action-log">
-                <div class="log-entry log-info"><span class="log-time">${new Date().toLocaleTimeString(this._lang === 'pl' ? 'pl-PL' : 'en-US')}</span> ${t.logReady}</div>
+                <div class="log-entry log-info"><span class="log-time">${this._logTime()}</span> ${t.logReady}</div>
               </div>
             </div>
           </div>
