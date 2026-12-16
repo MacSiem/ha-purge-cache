@@ -49,11 +49,11 @@ test('pending confirmation translates while retaining its callback and overlay, 
     const { card, root } = f;
     let applied = 0;
     const callback = () => { applied++; };
-    card._confirm(card._t.confirmLS, callback);
+    card._confirm(card._t.confirmHardReload, callback);
     const cancel = root.getElementById('confirm-cancel');
     cancel.focus();
     card.hass = { language: 'pl-PL', user: { is_admin: true } };
-    assert.equal(root.getElementById('confirm-msg').textContent, card._t.confirmLS);
+    assert.equal(root.getElementById('confirm-msg').textContent, card._t.confirmHardReload);
     assert.equal(cancel.textContent, 'Anuluj');
     assert.equal(root.getElementById('confirm-overlay').style.display, 'flex');
     assert.equal(card._pendingConfirm, callback);
