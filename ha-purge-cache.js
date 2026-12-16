@@ -1,4 +1,4 @@
-/* HA Tools split — ha-purge-cache v4.4.0 (2026-12-07) — single-tool standalone repo */
+/* HA Tools split — ha-purge-cache v4.4.1 (Unreleased) — single-tool standalone repo */
 (function() {
 'use strict';
 
@@ -3244,7 +3244,7 @@ ${createUiV3({ language: this._lang }).css}
 if (!customElements.get('ha-purge-cache')) {
   customElements.define('ha-purge-cache', HAPurgeCache);
   console.info(
-    '%c  HA-PURGE-CACHE  %c v4.4.0 ',
+    '%c  HA-PURGE-CACHE  %c v4.4.1 ',
     'background: #1976d2; color: #fff; font-weight: bold; padding: 2px 6px; border-radius: 4px 0 0 4px;',
     'background: #e3f2fd; color: #1976d2; font-weight: bold; padding: 2px 6px; border-radius: 0 4px 4px 0;'
   );

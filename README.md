@@ -36,11 +36,16 @@ Cleanup captures at most 512 entries per storage area, with identifiers up to
 mutated and its outcome stays unknown. Purge Cache's two instruction/support
 dismissal preferences are preserved and counted as excluded when observed.
 
-Actions that delete saved local/session data, individual keys, or one selected
-worker/cache area ask for confirmation. **Clear caches only** acts directly on
-cache APIs and preserves saved local/session data. Confirmation starts on Cancel;
-Escape cancels, and Tab, Enter and Space work from the keyboard. Cleanup never
-runs merely because the card is opened or updated.
+Every clean-up action, including **Clear caches only** and deleting one key,
+asks for confirmation first. The question says what will be removed (with the
+number of keys, Service Workers, caches or entries and the size when the
+browser reports them), what is not affected and that it cannot be undone, and
+the confirm button names the action, for example **Remove 1,240 entries**. A
+double tap runs the clean-up once. Confirmation starts on Cancel; Cancel and
+Escape change nothing and return focus to the button you pressed, and Tab,
+Enter and Space work from the keyboard. Cleanup never runs merely because the
+card is opened or updated. The card only acts on the browser it is open in, so
+household members can use it like administrators.
 
 Storage counts and results update in place. The localStorage list has its own
 scroll area, so changes to the number of keys keep the dashboard layout steady.
