@@ -2,6 +2,16 @@
 
 ![Purge Cache — clear browser caches for Home Assistant](banner.png)
 
+
+<!-- marketing-gallery -->
+<p align="center">
+  <a href="docs/screenshots/marketing/showcase-01.jpg"><img src="docs/screenshots/marketing/showcase-01-800.jpg" alt="See what your browser keeps" width="400"></a>
+  <a href="docs/screenshots/marketing/showcase-02.jpg"><img src="docs/screenshots/marketing/showcase-02-800.jpg" alt="Clear caches, verified" width="400"></a><br>
+  <a href="docs/screenshots/marketing/showcase-03.jpg"><img src="docs/screenshots/marketing/showcase-03-800.jpg" alt="Reload tool scripts" width="400"></a>
+  <a href="docs/screenshots/marketing/showcase-04.jpg"><img src="docs/screenshots/marketing/showcase-04-800.jpg" alt="Reset local settings safely" width="400"></a>
+</p>
+<!-- /marketing-gallery -->
+
 Inspect and clear this browser's storage from a Home Assistant card. Choose a
 storage area, review what was actually removed, and decide when to reload.
 
