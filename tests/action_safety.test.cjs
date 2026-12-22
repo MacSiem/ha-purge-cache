@@ -84,7 +84,10 @@ test('missing API members are unavailable rather than false deletion failures',a
   Object.defineProperty(w.navigator,'serviceWorker',{value:undefined,configurable:true});
   Object.defineProperty(w,'caches',{value:undefined,configurable:true});
   await card._purgeCachesOnly();
-  assert.match(root.querySelector('#action-log').textContent,/unavailable/i);
+  assert.equal(card._actionResult.status,'no_data');
+  assert.equal(JSON.stringify(card._actionResult.components.map(row=>[row.status,row.reason])),'[["no_data","not_offered"],["no_data","not_offered"]]');
+  assert.match(root.querySelector('#purge-result').textContent,/does not offer this storage at this address \(https is needed\)/);
+  assert.equal(root.querySelector('#btn-hard-reload').disabled,false,'nothing to remove does not block the reload');
   assert.notEqual(card._actionResult.status,'success');
  }finally{dom.window.close();}
 });

@@ -58,7 +58,7 @@ test('every irreversible action asks first; the summary names what goes, what st
       assert.match(message(f.root), /This cannot be undone\.$/, id);
       assert.equal(okLabel(f.root), label, id);
       f.root.getElementById('confirm-cancel').click();
-      assert.equal(okLabel(f.root), 'Confirm', `${id}: the label resets on cancel`);
+      assert.equal(okLabel(f.root), 'Reload', `${id}: the label resets on cancel`);
     }
     for (let i = 0; i < 12; i++) assert.equal(f.w.localStorage.getItem(`synthetic-key-${i}`), 'x'.repeat(100));
     assert.equal(f.w.sessionStorage.getItem('synthetic-session'), 'y');

@@ -1,7 +1,7 @@
 {
  "_setup": "cp -R docs/screenshots/marketing/fixtures/. <root>/ && cp docs/screenshots/marketing/harness.html <root>/docs/screenshots/marketing/ (root = git archive v4.4.0)",
- "root": "/private/tmp/claude-501/s/313991504018/scratchpad/shots/render/ha-purge-cache-v4.4.0",
- "out": "/Volumes/Samsung_SSD/dev/repos/ha-purge-cache-shots-20261221/docs/screenshots/marketing",
+ "root": "<root>",
+ "out": "docs/screenshots/marketing",
  "dpr": 2,
  "forbid": [
   "QA ",

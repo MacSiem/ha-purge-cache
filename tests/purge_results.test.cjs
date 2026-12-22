@@ -278,8 +278,8 @@ test('locale refresh preserves confirmation and editor changes preserve unknown 
  const f = await setup(); try {
   f.root.querySelector('#btn-purge-ls').click(); const callback = f.card._pendingConfirm;
   f.card.hass = { ...f.card._hass, language: 'pl-PL' };
-  assert.equal(f.card._pendingConfirm, callback); assert.match(f.root.querySelector('#confirm-msg').textContent, /^Usunie .* z localStorage w tej przeglądarce[\s\S]*Tego nie można cofnąć\.$/);
-  assert.match(f.root.querySelector('#confirm-ok').textContent, /^Usuń /);
+  assert.equal(f.card._pendingConfirm, callback); assert.match(f.root.querySelector('#confirm-msg').textContent, /^localStorage: teraz nie ma tu nic do usunięcia\.[\s\S]*Bez zmian: /);
+  assert.match(f.root.querySelector('#confirm-ok').textContent, /^Wyczyść localStorage$/);
   const editor = f.w.document.createElement('ha-purge-cache-editor'); editor.setConfig({ title: 'A', custom_future: { preserved: true } });
   let updated; editor.addEventListener('config-changed', event => { updated = event.detail.config; });
   const input = editor.shadowRoot.querySelector('#cf_title'); input.value = 'B'; input.dispatchEvent(new f.w.Event('input'));
@@ -422,7 +422,7 @@ test('no eligible script is No data, never Success', async () => {
   assert.equal(f.card._actionResult.status, 'no_data'); assert.match(f.root.querySelector('#purge-result').textContent, /No data/);
   assert.equal(f.root.querySelector('#btn-hard-reload').disabled, false);
   assert.doesNotMatch(f.root.textContent, /Action error:/);
-  f.root.querySelector('#btn-hard-reload').click(); assert.match(f.root.querySelector('#confirm-msg').textContent, /reviewed/);
+  f.root.querySelector('#btn-hard-reload').click(); assert.match(f.root.querySelector('#confirm-msg').textContent, /Review the selected action result first/);
   f.root.querySelector('#confirm-cancel').click(); assert.equal(f.card._reloadTimer, null);
  } finally { f.dom.window.close(); }
 });

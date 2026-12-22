@@ -76,55 +76,77 @@ const _pcKnown = value => Number.isInteger(value) && value >= 0;
 function _pcPurgeSummary(kind, stats, pl, key = null) {
   const ls = stats?.localStorage || {}, ss = stats?.sessionStorage || {};
   const sw = stats?.serviceWorkers || {}, cs = stats?.cacheStorage || {};
-  const size = store => store.sizeKB != null && Number(store.sizeKB) > 0 ? ` (${pl ? 'około' : 'about'} ${_pcKB(store.sizeKB, pl)})` : '';
-  const keys = store => _pcKnown(store.count) ? _pcCount(store.count, 'key', pl) : (pl ? 'wszystkie klucze' : 'all keys');
-  const workers = () => sw.unavailable ? (pl ? 'brak Service Workerów (niedostępne w tej przeglądarce)' : 'no Service Workers (not available in this browser)')
-    : _pcKnown(sw.count) ? _pcCount(sw.count, 'worker', pl) : (pl ? 'wszystkie Service Workery' : 'all Service Workers');
+  // The card's own display settings in localStorage stay, so they are not counted here.
+  const keyCount = store => store.removable ?? store.count;
+  const sizeOf = store => store.removableKB ?? store.sizeKB;
+  const size = store => sizeOf(store) != null && Number(sizeOf(store)) > 0 ? ` (${pl ? 'około' : 'about'} ${_pcKB(sizeOf(store), pl)})` : '';
+  const keys = store => _pcKnown(keyCount(store)) ? _pcCount(keyCount(store), 'key', pl) : (pl ? 'wszystkie klucze' : 'all keys');
+  const workers = () => _pcKnown(sw.count) ? _pcCount(sw.count, 'worker', pl) : (pl ? 'wszystkie Service Workery' : 'all Service Workers');
   const entries = Array.isArray(cs.caches) && cs.caches.length && cs.caches.every(item => _pcKnown(item.entries))
     ? cs.caches.reduce((sum, item) => sum + item.entries, 0) : null;
-  const caches = () => cs.unavailable ? (pl ? 'brak Cache Storage (niedostępne w tej przeglądarce)' : 'no Cache Storage (not available in this browser)')
-    : !_pcKnown(cs.count) ? (pl ? 'całe Cache Storage' : 'all of Cache Storage')
+  const caches = () => !_pcKnown(cs.count) ? (pl ? 'całe Cache Storage' : 'all of Cache Storage')
     : entries != null ? (pl ? `${_pcCount(entries, 'entry', pl)} w ${_pcCount(cs.count, 'cache', pl)} (Cache Storage)` : `${_pcCount(entries, 'entry', pl)} in ${_pcCount(cs.count, 'cache', pl)} of Cache Storage`)
     : (pl ? `${_pcCount(cs.count, 'cache', pl)} (Cache Storage)` : `${_pcCount(cs.count, 'cache', pl)} of Cache Storage`);
+  const empty = { ls: keyCount(ls) === 0, ss: keyCount(ss) === 0, sw: !!sw.unavailable || sw.count === 0, cs: !!cs.unavailable || cs.count === 0 };
+  const failed = stores => stores.some(store => store.error)
+    ? [pl ? 'Nie udało się teraz odczytać całej zawartości, więc czyszczenie może się nie udać. Po akcji sprawdź wynik.' : 'Not everything could be read just now, so the clean-up may not succeed. Check the result afterwards.'] : [];
+  const missing = name => pl ? `Ta przeglądarka nie udostępnia ${name} pod tym adresem (potrzebne jest https), więc nie ma tu czego usuwać.`
+    : `This browser does not offer ${name} at this address (https is needed), so there is nothing to remove here.`;
+  const none = name => pl ? `${name}: teraz nie ma tu nic do usunięcia.` : `${name}: there is nothing to remove right now.`;
   const loginData = pl
     ? 'Razem z nimi znika logowanie do Home Assistant w tej przeglądarce, ustawienia paneli i dane, które narzędzia HA Tools trzymają tylko tutaj, np. zapisy Baby Tracker, trace z Trace Viewer i dane Sentence Manager. Najpierw wyeksportuj to, czego potrzebujesz.'
     : 'This also removes your Home Assistant login in this browser, panel settings and data that HA Tools keep only here, such as Baby Tracker records, Trace Viewer traces and Sentence Manager data. Export what you need first.';
   const keep = text => `${pl ? 'Bez zmian:' : 'Not affected:'} ${text}`;
-  const final = pl ? 'Tego nie można cofnąć.' : 'This cannot be undone.';
-  let lines, button;
+  const list = parts => parts.length < 2 ? parts.join('') : `${parts.slice(0, -1).join(', ')} ${pl ? 'i' : 'and'} ${parts.at(-1)}`;
+  let lines, button, nothing = false;
   switch (kind) {
     case 'localStorage':
-      lines = [pl ? `Usunie ${keys(ls)} z localStorage w tej przeglądarce${size(ls)}.` : `Removes ${keys(ls)} from localStorage in this browser${size(ls)}.`, loginData,
+      nothing = empty.ls;
+      lines = [nothing ? none('localStorage') : pl ? `Usunie ${keys(ls)} z localStorage w tej przeglądarce${size(ls)}.` : `Removes ${keys(ls)} from localStorage in this browser${size(ls)}.`, ...failed([ls]), ...(nothing ? [] : [loginData]),
         keep(pl ? 'sessionStorage, Service Workers, Cache Storage, inne przeglądarki i urządzenia oraz wszystko, co jest zapisane w Home Assistant.' : 'sessionStorage, Service Workers, Cache Storage, other browsers and devices, and everything stored in Home Assistant.')];
-      button = _pcKnown(ls.count) ? `${pl ? 'Usuń' : 'Remove'} ${keys(ls)}` : (pl ? 'Wyczyść localStorage' : 'Clear localStorage');
+      button = _pcKnown(keyCount(ls)) && !nothing ? `${pl ? 'Usuń' : 'Remove'} ${keys(ls)}` : (pl ? 'Wyczyść localStorage' : 'Clear localStorage');
       break;
     case 'sessionStorage':
-      lines = [pl ? `Usunie ${keys(ss)} danych bieżącej sesji (otwarte formularze, stany tymczasowe)${size(ss)}.` : `Removes ${keys(ss)} of this session's data (open forms, temporary states)${size(ss)}.`,
+      nothing = empty.ss;
+      lines = [nothing ? none('sessionStorage') : pl ? `Usunie ${keys(ss)} danych bieżącej sesji (otwarte formularze, stany tymczasowe)${size(ss)}.` : `Removes ${keys(ss)} of this session's data (open forms, temporary states)${size(ss)}.`, ...failed([ss]),
         keep(pl ? 'logowanie zwykle zostaje, a także localStorage, Service Workers, Cache Storage i dane w Home Assistant.' : 'your login normally stays, and so do localStorage, Service Workers, Cache Storage and data in Home Assistant.')];
-      button = _pcKnown(ss.count) ? `${pl ? 'Usuń' : 'Remove'} ${keys(ss)}` : (pl ? 'Wyczyść sessionStorage' : 'Clear sessionStorage');
+      button = _pcKnown(keyCount(ss)) && !nothing ? `${pl ? 'Usuń' : 'Remove'} ${keys(ss)}` : (pl ? 'Wyczyść sessionStorage' : 'Clear sessionStorage');
       break;
     case 'serviceWorkers':
-      lines = [pl ? `Wyrejestruje ${workers()} tej strony. Przestaną działać po przeładowaniu strony; pierwsze ładowanie może potrwać dłużej.` : `Unregisters ${workers()} of this site. They stop after the page is reloaded; the first load may be slower.`,
+      nothing = empty.sw;
+      lines = [sw.unavailable ? missing('Service Workers') : nothing ? none('Service Workers')
+        : pl ? `Wyrejestruje ${workers()} tej strony. ${sw.count === 1 ? 'Przestanie' : 'Przestaną'} działać po przeładowaniu strony; pierwsze ładowanie może potrwać dłużej.` : `Unregisters ${workers()} of this site. ${sw.count === 1 ? 'It stops' : 'They stop'} after the page is reloaded; the first load may be slower.`, ...failed([sw]),
         keep(pl ? 'logowanie, localStorage, sessionStorage i dane w Home Assistant.' : 'your login, localStorage, sessionStorage and data in Home Assistant.')];
-      button = _pcKnown(sw.count) && !sw.unavailable ? `${pl ? 'Wyrejestruj' : 'Unregister'} ${workers()}` : (pl ? 'Wyrejestruj Service Workers' : 'Unregister Service Workers');
+      button = _pcKnown(sw.count) && !nothing ? `${pl ? 'Wyrejestruj' : 'Unregister'} ${workers()}` : (pl ? 'Wyrejestruj Service Workers' : 'Unregister Service Workers');
       break;
     case 'cacheStorage':
-      lines = [pl ? `Usunie ${caches()}. To zwalnia miejsce; pliki zostaną pobrane ponownie, gdy będą potrzebne.` : `Removes ${caches()}. This frees space; the files are downloaded again when needed.`,
+      nothing = empty.cs;
+      lines = [cs.unavailable ? missing('Cache Storage') : nothing ? none('Cache Storage')
+        : pl ? `Usunie ${caches()}. To zwalnia miejsce; pliki zostaną pobrane ponownie, gdy będą potrzebne.` : `Removes ${caches()}. This frees space; the files are downloaded again when needed.`, ...failed([cs]),
         keep(pl ? 'logowanie, localStorage, sessionStorage, Service Workers i dane w Home Assistant.' : 'your login, localStorage, sessionStorage, Service Workers and data in Home Assistant.')];
-      button = cs.unavailable || !_pcKnown(cs.count) ? (pl ? 'Usuń Cache Storage' : 'Delete Cache Storage')
+      button = nothing || !_pcKnown(cs.count) ? (pl ? 'Usuń Cache Storage' : 'Delete Cache Storage')
         : `${pl ? 'Usuń' : 'Remove'} ${entries != null ? _pcCount(entries, 'entry', pl) : _pcCount(cs.count, 'cache', pl)}`;
       break;
-    case 'cachesOnly':
-      lines = [pl ? `Wyrejestruje ${workers()} i usunie ${caches()}.` : `Unregisters ${workers()} and removes ${caches()}.`,
+    case 'cachesOnly': {
+      nothing = empty.sw && empty.cs;
+      const steps = [...(empty.sw ? [] : [`${pl ? 'wyrejestruje' : 'unregisters'} ${workers()}`]), ...(empty.cs ? [] : [`${pl ? 'usunie' : 'removes'} ${caches()}`])];
+      const text = `${steps.join(pl ? ' i ' : ' and ')}.`;
+      lines = [!nothing ? text[0].toUpperCase() + text.slice(1) : sw.unavailable && cs.unavailable ? missing(pl ? 'Service Workers ani Cache Storage' : 'Service Workers or Cache Storage') : none(pl ? 'Service Workers i Cache Storage' : 'Service Workers and Cache Storage'), ...failed([sw, cs]),
         keep(pl ? 'logowanie, localStorage, sessionStorage, dane HA Tools i dane w Home Assistant.' : 'your login, localStorage, sessionStorage, HA Tools data and data in Home Assistant.')];
       button = pl ? 'Wyczyść tylko cache' : 'Clear caches only';
       break;
-    case 'all':
-      lines = [pl ? `Usunie wszystko, co ta strona trzyma w tej przeglądarce: ${keys(ls)} z localStorage${size(ls)}, ${keys(ss)} z sessionStorage, ${workers()} i ${caches()}. Potem pobierze ponownie skrypty narzędzi.` : `Removes everything this site keeps in this browser: ${keys(ls)} from localStorage${size(ls)}, ${keys(ss)} from sessionStorage, ${workers()} and ${caches()}. Then fetches the tool scripts again.`,
-        loginData, pl ? 'Aby zachować dane, wybierz „Wyczyść tylko cache”.' : 'To keep that data, choose “Clear caches only” instead.',
+    }
+    case 'all': {
+      const parts = [...(empty.ls ? [] : [`${keys(ls)} ${pl ? 'z' : 'from'} localStorage${size(ls)}`]), ...(empty.ss ? [] : [`${keys(ss)} ${pl ? 'z' : 'from'} sessionStorage`]), ...(empty.sw ? [] : [workers()]), ...(empty.cs ? [] : [caches()])];
+      nothing = !parts.length;
+      const again = pl ? 'Potem pobierze ponownie skrypty narzędzi.' : 'Then fetches the tool scripts again.';
+      lines = [`${nothing ? (pl ? 'Ta strona nie trzyma teraz w tej przeglądarce nic do usunięcia.' : 'This site keeps nothing to remove in this browser right now.')
+        : `${pl ? 'Usunie wszystko, co ta strona trzyma w tej przeglądarce' : 'Removes everything this site keeps in this browser'}: ${list(parts)}.`} ${again}`, ...failed([ls, ss, sw, cs]),
+        ...(empty.ls ? [] : [loginData, pl ? 'Aby zachować dane, wybierz „Wyczyść tylko cache”.' : 'To keep that data, choose “Clear caches only” instead.']),
         keep(pl ? 'dane zapisane w samym Home Assistant (urządzenia, automatyzacje, historia) oraz inne przeglądarki i urządzenia.' : 'data stored in Home Assistant itself (devices, automations, history) and other browsers and devices.')];
       button = pl ? 'Wyczyść wszystko' : 'Clear everything';
       break;
+    }
     case 'deleteKey':
       lines = [pl ? `Usunie klucz „${key}” z localStorage. Zapisane w nim dane lub logowanie mogą przepaść.` : `Removes the key “${key}” from localStorage. The data or login it holds may be lost.`,
         keep(pl ? 'pozostałe klucze, sessionStorage, Service Workers, Cache Storage i dane w Home Assistant.' : 'the other keys, sessionStorage, Service Workers, Cache Storage and data in Home Assistant.')];
@@ -133,7 +155,7 @@ function _pcPurgeSummary(kind, stats, pl, key = null) {
     default:
       return null;
   }
-  return { text: [...lines, final].join('\n\n'), button };
+  return { text: [...lines, ...(nothing ? [] : [pl ? 'Tego nie można cofnąć.' : 'This cannot be undone.'])].join('\n\n'), button };
 }
 const _PURGE_NAME_LIMIT = 2048;
 const _PURGE_EXCLUSIONS = new Set(['ha-purge-cache-support-dismissed', 'purge-cache-tips-v1.0.0', 'purge-cache-help-open-v1']);
@@ -1525,6 +1547,7 @@ class HAPurgeCache extends HTMLElement {
       for (const selector of ['.hat-l-name', '.hat-l-value', '.hat-l-secondary', '.hat-l-summary']) {
         const from = next.content.querySelector(selector), to = current.querySelector(selector);
         if (from && to && to.textContent !== from.textContent) to.textContent = from.textContent;
+        if (from && to && to.getAttribute('title') !== from.getAttribute('title')) to.setAttribute('title', from.getAttribute('title') ?? '');
       }
       const state = next.content.querySelector('.hat-l')?.getAttribute('data-state');
       if (state && current.getAttribute('data-state') !== state) current.setAttribute('data-state', state);
@@ -1597,7 +1620,9 @@ class HAPurgeCache extends HTMLElement {
     this._pendingConfirm = onConfirm;
     this._confirmReviewedReload = message === this._reviewedReloadMessage();
     this._confirmOrigin = this.shadowRoot.activeElement;
-    this.shadowRoot.querySelector('#confirm-cancel').focus();
+    this.shadowRoot.querySelector('#confirm-cancel').focus({ preventScroll: true });
+    const dialog = this.shadowRoot.querySelector('.confirm-dialog');
+    if (dialog) dialog.scrollTop = 0; // a long summary starts at its first line
   }
 
   // Confirmation for an irreversible clean-up: the summary and the button
@@ -1624,7 +1649,7 @@ class HAPurgeCache extends HTMLElement {
     if (overlay) overlay.style.display = 'none';
     this._confirmKind = null;
     const ok = this.shadowRoot?.querySelector('#confirm-ok');
-    if (ok) ok.textContent = this._lang === 'pl' ? 'Wyczyść' : 'Confirm';
+    if (ok) ok.textContent = this._lang === 'pl' ? 'Przeładuj' : 'Reload';
     const origin = this._confirmOrigin;
     this._pendingConfirm = null;
     this._confirmToken = null;
@@ -1636,7 +1661,7 @@ class HAPurgeCache extends HTMLElement {
   }
 
   _reviewedReloadMessage() {
-    return `${this._t.confirmHardReload}\n\n${this._lang === 'pl' ? 'Potwierdzam, że przejrzałem wynik wybranej akcji.' : 'I confirm that I reviewed the selected action result.'}`;
+    return `${this._t.confirmHardReload}\n\n${this._lang === 'pl' ? 'Najpierw przejrzyj wynik wybranej akcji: po przeładowaniu zniknie.' : 'Review the selected action result first: it disappears after the reload.'}`;
   }
 
   get _t() {
@@ -1647,7 +1672,7 @@ class HAPurgeCache extends HTMLElement {
         title: 'Wyczy\u015B\u0107 Cache',
         subtitle: 'Wyczy\u015B\u0107 cache przegl\u0105darki, Service Workers, localStorage i skrypty narz\u0119dzi.',
         warningTitle: '\u26A0\uFE0F Uwaga:',
-        warningText: 'Czyszczenie <strong>localStorage</strong> usunie logowanie i zapisane dane narz\u0119dzi, w tym lokalne rekordy Baby Tracker oraz trace z Trace Viewer oraz dane Sentence Manager. Najpierw wyeksportuj ważne dane z odpowiedniego narzędzia. <strong>Service Workers</strong> i <strong>Cache Storage</strong> nie usuwaj\u0105 tych danych.',
+        warningText: 'Czyszczenie <strong>localStorage</strong> usunie logowanie i zapisane dane narz\u0119dzi, w tym lokalne rekordy Baby Tracker, trace z Trace Viewer i dane Sentence Manager. Najpierw wyeksportuj ważne dane z odpowiedniego narzędzia. <strong>Service Workers</strong> i <strong>Cache Storage</strong> nie usuwaj\u0105 tych danych.',
         tipTitle: '\u{1F4A1} Jak korzysta\u0107?',
         tipDismiss: 'Ukryj instrukcj\u0119',
         tip1: '<strong>localStorage</strong> \u2014 ustawienia panelu, HACS, frontend HA. Po czyszczeniu trzeba si\u0119 ponownie zalogowa\u0107.',
@@ -1655,7 +1680,7 @@ class HAPurgeCache extends HTMLElement {
         tip3: '<strong>Service Workers</strong> \u2014 cache\'uj\u0105 zasoby offline. Wyrejestrowanie usuwa rejestracje; przeładuj stronę, aby zakończyć ich działanie.',
         tip4: '<strong>Cache Storage</strong> \u2014 API cache przegl\u0105darki. Usuni\u0119cie zwalnia miejsce.',
         tip5: '<strong>Prze\u0142aduj skrypty</strong> \u2014 pobiera ponownie wykryte skrypty HACS pod tym samym adresem i odświeża ich kopię w cache HTTP przeglądarki. Nie uruchamia ich; nową wersję wczyta zwykłe przeładowanie strony.',
-        tip6: '<strong>\u26A0\uFE0F Wyczy\u015B\u0107 WSZYSTKO</strong> \u2014 uruchamia wszystkie powy\u017Csze; przejrzyj wynik, potem potwierd\u017A hard reload. U\u017Cyj je\u015Bli narz\u0119dzia nie \u0142aduj\u0105 si\u0119 prawid\u0142owo.',
+        tip6: '<strong>\u26A0\uFE0F Wyczy\u015B\u0107 WSZYSTKO</strong> \u2014 uruchamia wszystkie powy\u017Csze; przejrzyj wynik, potem prze\u0142aduj stron\u0119. U\u017Cyj je\u015Bli narz\u0119dzia nie \u0142aduj\u0105 si\u0119 prawid\u0142owo.',
         btnPurgeLS: 'Wyczy\u015B\u0107 localStorage',
         btnPurgeLSDesc: 'Wylogowanie + reset ustawie\u0144 panelu',
         btnPurgeSS: 'Wyczy\u015B\u0107 sessionStorage',
@@ -1670,32 +1695,16 @@ class HAPurgeCache extends HTMLElement {
         btnPurgeAllDesc: '\u26A0\uFE0F Usuwa te\u017C zapisane dane narz\u0119dzi',
         btnPurgeCaches: 'Wyczy\u015B\u0107 tylko cache',
         btnPurgeCachesDesc: 'Zachowaj logowanie i dane HA Tools',
-        btnHardReload: 'Hard Reload',
-        btnHardReloadDesc: 'Przeładuj tę stronę',
+        btnHardReload: 'Przeładuj stronę',
+        btnHardReloadDesc: 'Wczytaj tę stronę od nowa',
         logHeader: 'Akcje',
         logReady: 'Purge Cache gotowy. Wybierz akcj\u0119.',
         lsKeysHeader: 'localStorage \u2014 klucze',
         statScripts: 'Skrypty narzędzi',
         deleteKey: 'Usu\u0144 ten klucz',
-        confirmHardReload: 'Wykona\u0107 Hard Reload?\n\nStrona zostanie ca\u0142kowicie prze\u0142adowana.\nNiezapisane dane mog\u0105 zosta\u0107 utracone.\n\nCzy kontynuowa\u0107?',
-        logLsCleared: (n) => `\u2705 localStorage wyczyszczony (${n} kluczy usuni\u0119tych)`,
-        logLsFailed: (n) => `\u26A0\uFE0F localStorage nie zosta\u0142 w pe\u0142ni wyczyszczony (${n} kluczy pozosta\u0142o)`,
-        logSsCleared: (n) => `\u2705 sessionStorage wyczyszczony (${n} kluczy usuni\u0119tych)`,
-        logSsFailed: '\u26A0\uFE0F sessionStorage nie zosta\u0142 w pe\u0142ni wyczyszczony',
-        logSwUnregistered: (n) => `\u2705 ${n} Service Worker(s) wyrejestrowanych`,
-        logSwError: (msg) => `\u274C B\u0142\u0105d SW: ${msg}`,
-        logCsDeleted: (n) => `\u2705 ${n} Cache Storage usuni\u0119tych`,
-        logCsError: (msg) => `\u274C B\u0142\u0105d Cache: ${msg}`,
-        logSwUnavailable: '\u2139\uFE0F Service Workers niedost\u0119pne (wymaga obsługi w przeglądarce oraz HTTPS/localhost). Pomini\u0119to.',
-        logCsUnavailable: '\u2139\uFE0F Cache Storage API niedost\u0119pne (wymaga obsługi w przeglądarce oraz HTTPS/localhost). Pomini\u0119to.',
+        confirmHardReload: 'Prze\u0142adowa\u0107 stron\u0119?\n\nStrona wczyta si\u0119 od nowa.\nNiezapisane dane mog\u0105 zosta\u0107 utracone.\n\nCzy kontynuowa\u0107?',
         statUnavailable: 'Brak danych',
         statReadFailed: 'Błąd odczytu',
-        logNoPanel: 'Nie znaleziono załadowanych skryptów HA Tools',
-        logToolsReloaded: (n, t) => `${n === t ? '\u2705' : '\u26A0'} Pobrano ponownie ${n}/${t} skrypt\u00F3w narz\u0119dzi (cache: reload)`,
-        logStorageError: (msg) => `Błąd pamięci przeglądarki: ${msg}`,
-        logPurgeIncomplete: 'Czyszczenie niepełne. Błędy pozostają widoczne; ponów akcję lub przeładuj ręcznie.',
-        logPurgeStart: '\u{1F9F9} Rozpoczynam pe\u0142ne czyszczenie...',
-        logPurgeDone: '\u{1F389} Gotowe! Przejrzyj wynik.',
         logHardReload: '\u{1F504} Hard reload za 1s...',
       },
       en: {
@@ -1734,24 +1743,8 @@ class HAPurgeCache extends HTMLElement {
         statScripts: 'Tool Scripts',
         deleteKey: 'Delete this key',
         confirmHardReload: 'Perform Hard Reload?\n\nThe page will be fully reloaded.\nUnsaved data may be lost.\n\nContinue?',
-        logLsCleared: (n) => `\u2705 localStorage cleared (${n} keys deleted)`,
-        logLsFailed: (n) => `\u26A0\uFE0F localStorage not fully cleared (${n} keys remain)`,
-        logSsCleared: (n) => `\u2705 sessionStorage cleared (${n} keys deleted)`,
-        logSsFailed: '\u26A0\uFE0F sessionStorage not fully cleared',
-        logSwUnregistered: (n) => `\u2705 ${n} Service Worker(s) unregistered`,
-        logSwError: (msg) => `\u274C SW error: ${msg}`,
-        logCsDeleted: (n) => `\u2705 ${n} Cache Storage(s) deleted`,
-        logCsError: (msg) => `\u274C Cache error: ${msg}`,
-        logSwUnavailable: '\u2139\uFE0F Service Workers unavailable (requires browser support and HTTPS/localhost). Skipped.',
-        logCsUnavailable: '\u2139\uFE0F Cache Storage API unavailable (requires browser support and HTTPS/localhost). Skipped.',
         statUnavailable: 'No data',
         statReadFailed: 'Read failed',
-        logNoPanel: 'No loaded HA Tools scripts found',
-        logToolsReloaded: (n, t) => `${n === t ? '\u2705' : '\u26A0'} Refetched ${n}/${t} tool scripts (cache: reload)`,
-        logStorageError: (msg) => `Browser storage error: ${msg}`,
-        logPurgeIncomplete: 'Cleanup incomplete. Errors remain visible; retry the action or reload manually.',
-        logPurgeStart: '\u{1F9F9} Starting full purge...',
-        logPurgeDone: '\u{1F389} Done! Review the result.',
         logHardReload: '\u{1F504} Hard reload in 1s...',
       }
     };
@@ -1820,7 +1813,7 @@ class HAPurgeCache extends HTMLElement {
     }
     root.querySelector(".confirm-dialog h3").textContent = polish ? "Potwierdzenie" : "Confirm";
     root.querySelector("#confirm-cancel").textContent = polish ? "Anuluj" : "Cancel";
-    root.querySelector("#confirm-ok").textContent = polish ? "Wyczyść" : "Confirm";
+    root.querySelector("#confirm-ok").textContent = polish ? "Przeładuj" : "Reload";
     const message = root.querySelector("#confirm-msg");
     if (message.textContent === previousText.confirmHardReload) message.textContent = t.confirmHardReload;
     if (this._confirmReviewedReload) message.textContent = this._reviewedReloadMessage();
@@ -1866,14 +1859,16 @@ class HAPurgeCache extends HTMLElement {
 
   _readLocalStats() {
     try {
-      let size = 0;
+      let size = 0, kept = 0, keptSize = 0;
       const count = localStorage.length;
       if (count > _PURGE_LIMIT) throw new Error('bounded');
       for (let i = 0; i < count; i++) {
         const key = localStorage.key(i);
-        size += (key.length + (localStorage.getItem(key) || '').length) * 2;
+        const bytes = (key.length + (localStorage.getItem(key) || '').length) * 2;
+        size += bytes;
+        if (_PURGE_EXCLUSIONS.has(key)) { kept++; keptSize += bytes; }
       }
-      return { count, sizeKB: (size / 1024).toFixed(1) };
+      return { count, sizeKB: (size / 1024).toFixed(1), removable: count - kept, removableKB: ((size - keptSize) / 1024).toFixed(1) };
     } catch (_) { return { count: null, sizeKB: null, error: 'read_failed' }; }
   }
 
@@ -1970,11 +1965,6 @@ class HAPurgeCache extends HTMLElement {
   }
 
 
-
-  _sanitize(str) {
-    if (!str) return str;
-    try { return decodeURIComponent(escape(str)); } catch(e) { return str; }
-  }
 
   _esc(s) {
     return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
@@ -2292,6 +2282,11 @@ class HAPurgeCache extends HTMLElement {
 
   async _produce(store, key, token) {
     const row = this._emptyComponent(store);
+    // Without https a browser offers no Service Workers or Cache Storage at all: there is nothing
+    // to remove, which is a complete answer and must not block the page reload.
+    if ((store === 'cacheStorage' && !window.caches) || (store === 'serviceWorkers' && !navigator.serviceWorker)) {
+      return Object.assign(row, { status: 'no_data', reason: 'not_offered' });
+    }
     let before;
     try { before = await this._snapshot(store, key, token); }
     catch (_) { return row; }
@@ -2494,7 +2489,7 @@ class HAPurgeCache extends HTMLElement {
     const word = row.store === 'serviceWorkers' ? 'registered' : row.store === 'cacheStorage' ? 'cache' : 'key';
     this._stats[row.store] = row.store === 'cacheStorage'
       ? { count, caches: row.afterNames.map(name => ({ name, entries: null })) }
-      : { count, sizeKB: null, scopes: [] };
+      : { count, sizeKB: null, removable: row.after, scopes: [] };
     node.innerHTML = `<span class="stat-num">${count}</span> ${_pcWordHtml(count, word, this._lang === 'pl')}`;
     if (row.store === 'localStorage') this._renderLsKeys(row.afterNames);
   }
@@ -2578,9 +2573,10 @@ class HAPurgeCache extends HTMLElement {
       ? { localStorage: 'localStorage', sessionStorage: 'sessionStorage', cacheStorage: 'Cache Storage', serviceWorkers: 'Service Workers', toolScripts: 'Skrypty narzędzi HA Tools' }
       : { localStorage: 'localStorage', sessionStorage: 'sessionStorage', cacheStorage: 'Cache Storage', serviceWorkers: 'Service Workers', toolScripts: 'HA Tools scripts' };
     const emptyMessages = pl
-      ? { empty_scope: 'Brak elementów do usunięcia w wybranym magazynie.', no_scripts_found: 'Nie znaleziono pasujących skryptów HACS. Niczego nie pobrano.' }
-      : { empty_scope: 'There was nothing to remove from the selected store.', no_scripts_found: 'No eligible HACS scripts were found. Nothing was fetched.' };
+      ? { empty_scope: 'Brak elementów do usunięcia w wybranym magazynie.', no_scripts_found: 'Nie znaleziono pasujących skryptów HACS. Niczego nie pobrano.', not_offered: 'Ta przeglądarka nie udostępnia tego magazynu pod tym adresem (potrzebne jest https). Nie ma tu czego usuwać.' }
+      : { empty_scope: 'There was nothing to remove from the selected store.', no_scripts_found: 'No eligible HACS scripts were found. Nothing was fetched.', not_offered: 'This browser does not offer this storage at this address (https is needed). There is nothing to remove here.' };
     container.innerHTML = `<h3>${pl ? 'Wynik wybranej akcji' : 'Selected action result'}</h3>${ui.statusHtml(this._actionResult.status)}` + this._actionResult.components.map(row => {
+      if (row.reason === 'not_offered') return `<section class="purge-component"><h4>${this._esc(storeNames[row.store] || row.store)}</h4>${ui.statusHtml(row.status)}<p>${emptyMessages.not_offered}</p></section>`;
       const measured = value => Number.isSafeInteger(value) && value >= 0;
       const scale = Math.max(1, ...[row.before, row.after].filter(measured));
       const comparison = ['before', 'after'].map(field => {
@@ -2599,7 +2595,7 @@ class HAPurgeCache extends HTMLElement {
         (row.store === 'serviceWorkers' ? `<p>${pl ? 'Usunięcie rejestracji nie kończy kontroli aktywnej strony; po przeglądzie wyniku potwierdź przeładowanie.' : 'Unregistration does not stop control of the active page; review the result before confirming reload.'}</p>` : '') +
         (row.store === 'cacheStorage' ? `<p>${pl ? 'Liczba wpisów cache: nieznana (nie odczytano).' : 'Cache entry counts: unknown (not read).'}</p>` : '') +
         (row.newEntries ? `<p>${pl ? 'Nowe wpisy po akcji' : 'New entries after action'}: ${row.newEntries}</p>` : '') + '</section>';
-    }).join('') + `<p>${pl ? 'Pozostałe magazyny: nie wybrano, nie sprawdzono.' : 'Other stores: not selected, not checked.'}</p><p>${ui.statusHtml('unconfirmed')} ${pl ? 'Cache HTTP: nieznany; JavaScript przeglądarki nie może potwierdzić usunięcia.' : 'HTTP cache: unknown; browser JavaScript cannot verify deletion.'}</p><p>${['success', 'no_data'].includes(this._actionResult.status) ? (pl ? 'Przejrzyj wynik, następnie osobno potwierdź Hard Reload.' : 'Review this result, then confirm Hard Reload separately.') : (pl ? 'Niepełny wynik pozostaje widoczny. Przeładowanie jest zablokowane do pomyślnego zakończenia wybranej akcji.' : 'Incomplete result remains visible. Reload is blocked until the selected action succeeds.')}</p>`;
+    }).join('') + `<p>${pl ? 'Pozostałe magazyny: nie wybrano, nie sprawdzono.' : 'Other stores: not selected, not checked.'}</p><p>${ui.statusHtml('unconfirmed')} ${pl ? 'Cache HTTP: nieznany; JavaScript przeglądarki nie może potwierdzić usunięcia.' : 'HTTP cache: unknown; browser JavaScript cannot verify deletion.'}</p><p>${['success', 'no_data'].includes(this._actionResult.status) ? (pl ? 'Przejrzyj wynik, a potem wybierz „Przeładuj stronę”.' : 'Review this result, then confirm Hard Reload separately.') : (pl ? 'Niepełny wynik pozostaje widoczny. Przeładowanie jest zablokowane do pomyślnego zakończenia wybranej akcji.' : 'Incomplete result remains visible. Reload is blocked until the selected action succeeds.')}</p>`;
     this._refreshActionControls();
   }
 
@@ -3289,7 +3285,7 @@ class HaPurgeCacheEditor extends HTMLElement {
   }
   _syncFields() {
     this.shadowRoot.querySelector('label[for="cf_title"]').textContent=this._lang==='pl'?'Tytuł':'Title';
-    const values = { title: this._config.title ?? 'Purge Cache' };
+    const values = { title: this._config.title ?? (this._lang === 'pl' ? 'Wyczyść Cache' : 'Purge Cache') };
     for (const [key, value] of Object.entries(values)) {
       const field = this.shadowRoot.getElementById('cf_' + key);
       const next = String(value);
