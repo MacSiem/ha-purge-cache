@@ -11,7 +11,8 @@
 
 - Service Workers and Cache Storage that the browser does not offer show **No data** (Polish: **Brak danych**) instead of a raw "unavailable".
 - On an http address the browser offers no Service Workers or Cache Storage. The question and the result now say so plainly, and **Clear EVERYTHING** no longer ends as incomplete with the page reload blocked.
-- The number of localStorage keys in the question leaves out the card's own display settings, which stay. An empty store says that there is nothing to remove.
+- The number of localStorage keys in the question leaves out the card's own display settings, which stay. An empty store says that there is nothing to remove. The key list then says **No keys to remove** instead of showing an empty frame.
+- After **Clear EVERYTHING** the result no longer mentions other stores that were "not selected".
 - The page reload has its own button label (**Reload**, Polish: **Przeładuj**) and is translated in Polish; a long question opens at its first line.
 - Times in the action log follow the Home Assistant clock: "9:00:05 PM" on a 12-hour clock, "09:00:05" on a 24-hour clock, also in English with a 24-hour setting.
 - Numbers on the card and in the result read correctly in both languages: "1 cache", "2 klucze", "1 skrypt", and sizes use a decimal comma in Polish ("10,1 KB"). The "Tool Scripts" heading is translated and long Polish words are no longer split in narrow columns.

@@ -47,6 +47,11 @@ for (const [language, missing, never, reload] of [
     const reloadButton = f.root.getElementById('btn-hard-reload');
     assert.equal(reloadButton.disabled, false);
     for (const id of ['stat-sw', 'stat-cs']) assert.match(f.root.getElementById(id).textContent, language === 'pl' ? /Brak danych/ : /No data/, `${id} after the clean-up`);
+    assert.equal(f.root.getElementById('ls-keys').textContent.trim(), language === 'pl' ? 'Brak kluczy do usunięcia.' : 'No keys to remove.');
+    assert.doesNotMatch(f.root.querySelector('#purge-result').textContent, /Other stores|Pozostałe magazyny/, 'everything was selected');
+    f.w.localStorage.setItem('later', 'x'); f.card._stats.localStorage = f.card._readLocalStats(); f.card._renderLsKeys();
+    assert.equal(f.root.querySelectorAll('#ls-keys .key-row').length, 1); assert.equal(f.root.querySelector('.ls-empty'), null);
+    f.w.localStorage.clear();
     const [again] = ask(f, 'btn-purge-sw');
     assert.match(again, missing); assert.doesNotMatch(again, never);
     f.root.getElementById('confirm-cancel').click();

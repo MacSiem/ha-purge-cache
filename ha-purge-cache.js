@@ -1705,7 +1705,7 @@ class HAPurgeCache extends HTMLElement {
         statScripts: 'Skrypty narzędzi',
         deleteKey: 'Usu\u0144 ten klucz',
         confirmHardReload: 'Prze\u0142adowa\u0107 stron\u0119?\n\nStrona wczyta si\u0119 od nowa.\nNiezapisane dane mog\u0105 zosta\u0107 utracone.\n\nCzy kontynuowa\u0107?',
-        statUnavailable: 'Brak danych',
+        statUnavailable: 'Brak danych', lsEmpty: 'Brak kluczy do usunięcia.',
         statReadFailed: 'Błąd odczytu',
         logHardReload: '\u{1F504} Strona przeładuje się za 1 s…',
       },
@@ -1745,7 +1745,7 @@ class HAPurgeCache extends HTMLElement {
         statScripts: 'Tool Scripts',
         deleteKey: 'Delete this key',
         confirmHardReload: 'Perform Hard Reload?\n\nThe page will be fully reloaded.\nUnsaved data may be lost.\n\nContinue?',
-        statUnavailable: 'No data',
+        statUnavailable: 'No data', lsEmpty: 'No keys to remove.',
         statReadFailed: 'Read failed',
         logHardReload: '\u{1F504} The page reloads in 1 s…',
       }
@@ -2132,6 +2132,13 @@ class HAPurgeCache extends HTMLElement {
       const row = existing.get(entry.key);
       if (row && container.children[index] !== row) container.insertBefore(row, container.children[index] || null);
     });
+    if (!ordered.length) {
+      const empty = document.createElement('p');
+      empty.className = 'stat-sub ls-empty';
+      empty.dataset.localeText = 'lsEmpty';
+      empty.textContent = t.lsEmpty;
+      container.append(empty);
+    }
     if (active?.isConnected && this.shadowRoot.activeElement !== active) active.focus({preventScroll: true});
   }
 
@@ -2604,7 +2611,7 @@ class HAPurgeCache extends HTMLElement {
         (row.store === 'serviceWorkers' ? `<p>${pl ? 'Usunięcie rejestracji nie kończy kontroli aktywnej strony; po przeglądzie wyniku potwierdź przeładowanie.' : 'Unregistration does not stop control of the active page; review the result before confirming reload.'}</p>` : '') +
         (row.store === 'cacheStorage' ? `<p>${pl ? 'Liczba wpisów cache: nieznana (nie odczytano).' : 'Cache entry counts: unknown (not read).'}</p>` : '') +
         (row.newEntries ? `<p>${pl ? 'Nowe wpisy po akcji' : 'New entries after action'}: ${row.newEntries}</p>` : '') + '</section>';
-    }).join('') + `<p>${pl ? 'Pozostałe magazyny: nie wybrano, nie sprawdzono.' : 'Other stores: not selected, not checked.'}</p><p>${ui.statusHtml('unconfirmed')} ${pl ? 'Cache HTTP: nieznany; JavaScript przeglądarki nie może potwierdzić usunięcia.' : 'HTTP cache: unknown; browser JavaScript cannot verify deletion.'}</p><p>${['success', 'no_data'].includes(this._actionResult.status) ? (pl ? 'Przejrzyj wynik, a potem wybierz „Przeładuj stronę”.' : 'Review this result, then confirm Hard Reload separately.') : (pl ? 'Niepełny wynik pozostaje widoczny. Przeładowanie jest zablokowane do pomyślnego zakończenia wybranej akcji.' : 'Incomplete result remains visible. Reload is blocked until the selected action succeeds.')}</p>`;
+    }).join('') + (this._actionResult.action === 'all' ? '' : `<p>${pl ? 'Pozostałe magazyny: nie wybrano, nie sprawdzono.' : 'Other stores: not selected, not checked.'}</p>`) + `<p>${ui.statusHtml('unconfirmed')} ${pl ? 'Cache HTTP: nieznany; JavaScript przeglądarki nie może potwierdzić usunięcia.' : 'HTTP cache: unknown; browser JavaScript cannot verify deletion.'}</p><p>${['success', 'no_data'].includes(this._actionResult.status) ? (pl ? 'Przejrzyj wynik, a potem wybierz „Przeładuj stronę”.' : 'Review this result, then confirm Hard Reload separately.') : (pl ? 'Niepełny wynik pozostaje widoczny. Przeładowanie jest zablokowane do pomyślnego zakończenia wybranej akcji.' : 'Incomplete result remains visible. Reload is blocked until the selected action succeeds.')}</p>`;
     this._refreshActionControls();
   }
 
@@ -2864,6 +2871,7 @@ ${createUiV3({ language: this._lang }).css}
           padding: 6px;
         }
         #ls-keys.hidden { display: none; }
+        .ls-empty { margin: 0; padding: 12px 16px; }
         .key-row {
           display: flex;
           align-items: center;
