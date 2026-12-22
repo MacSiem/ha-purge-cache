@@ -96,7 +96,7 @@ function _pcPurgeSummary(kind, stats, pl, key = null) {
     : `This browser does not offer ${name} at this address${_pcHttps(false)}, so there is nothing to remove here.`;
   const none = name => pl ? `${name}: teraz nie ma tu nic do usunięcia.` : `${name}: there is nothing to remove right now.`;
   const loginData = pl
-    ? 'Razem z nimi znika logowanie do Home Assistant w tej przeglądarce, ustawienia paneli i dane, które narzędzia HA Tools trzymają tylko tutaj, np. zapisy Baby Tracker, trace z Trace Viewer i dane Sentence Manager. Najpierw wyeksportuj to, czego potrzebujesz.'
+    ? 'Znika też logowanie do Home Assistant w tej przeglądarce, ustawienia paneli i dane, które narzędzia HA Tools trzymają tylko tutaj, np. zapisy Baby Tracker, trace z Trace Viewer i dane Sentence Manager. Najpierw wyeksportuj to, czego potrzebujesz.'
     : 'This also removes your Home Assistant login in this browser, panel settings and data that HA Tools keep only here, such as Baby Tracker records, Trace Viewer traces and Sentence Manager data. Export what you need first.';
   const keep = text => `${pl ? 'Bez zmian:' : 'Not affected:'} ${text}`;
   const list = parts => parts.length < 2 ? parts.join('') : `${parts.slice(0, -1).join(', ')} ${pl ? 'i' : 'and'} ${parts.at(-1)}`;

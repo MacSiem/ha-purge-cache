@@ -134,3 +134,13 @@ test('clicking the text of an open question keeps the keyboard inside it', async
     assert.equal(f.open(), false); assert.equal(f.card.shadowRoot.activeElement.id, 'btn-purge-ls');
   } finally { f.dom.window.close(); }
 });
+
+test('the login warning reads correctly for one key and for many', async () => {
+  const f = await setup('pl');
+  try {
+    f.w.localStorage.clear(); f.w.localStorage.setItem('hassTokens', '{}');
+    f.$('btn-purge-ls').click();
+    assert.match(f.$('confirm-msg').textContent, /Usunie 1 klucz z localStorage[^]*Znika też logowanie do Home Assistant/);
+    assert.doesNotMatch(f.$('confirm-msg').textContent, /Razem z nimi/);
+  } finally { f.dom.window.close(); }
+});
