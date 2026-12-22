@@ -60,7 +60,7 @@ for (const [language, login, undo, removeTwo, again] of [
         assert.match(f.text(), again); assert.match(f.text(), login); assert.match(f.text(), undo);
         assert.equal(f.$('confirm-ok').getAttribute('aria-disabled'), 'true');
         const press = new f.w.MouseEvent('mousedown', { bubbles: true, cancelable: true });
-        f.$('confirm-ok').dispatchEvent(press); assert.equal(press.defaultPrevented, true, 'focus stays on Cancel');
+        f.$('confirm-msg').dispatchEvent(press); assert.equal(press.defaultPrevented, true, 'focus stays on Cancel');
         assert.equal(f.card.shadowRoot.activeElement.id, 'confirm-cancel');
         await new Promise(resolve => setTimeout(resolve, 1050));
         f.$('confirm-ok').click(); await tick();
@@ -119,5 +119,18 @@ test('a question opens while Cache Storage is still being read', async () => {
     f.w.caches.open = () => new Promise(() => {});
     f.$('btn-purge-cs').click(); await tick(); f.$('confirm-cancel').click();
     f.$('btn-purge-ls').click(); assert.equal(f.open(), true);
+  } finally { f.dom.window.close(); }
+});
+
+test('clicking the text of an open question keeps the keyboard inside it', async () => {
+  const f = await setup('en');
+  try {
+    f.$('btn-purge-ls').focus(); f.$('btn-purge-ls').click();
+    assert.equal(f.$('confirm-overlay').getAttribute('tabindex'), '-1');
+    const press = new f.w.MouseEvent('mousedown', { bubbles: true, cancelable: true });
+    f.$('confirm-msg').dispatchEvent(press); assert.equal(press.defaultPrevented, false, 'the text can be selected');
+    f.$('confirm-overlay').focus();
+    f.$('confirm-overlay').dispatchEvent(new f.w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    assert.equal(f.open(), false); assert.equal(f.card.shadowRoot.activeElement.id, 'btn-purge-ls');
   } finally { f.dom.window.close(); }
 });

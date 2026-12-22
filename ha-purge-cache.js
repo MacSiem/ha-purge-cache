@@ -2988,7 +2988,7 @@ ${createUiV3({ language: this._lang }).css}
         }
 
         /* Confirm overlay */
-        .confirm-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.5); z-index: 999; display: none; align-items: center; justify-content: center; }
+        .confirm-overlay { outline: none; position: fixed; inset: 0; background: rgba(0,0,0,.5); z-index: 999; display: none; align-items: center; justify-content: center; }
         .confirm-dialog { box-sizing: border-box; max-height: 90vh; overflow-y: auto; background: var(--bento-card); padding: 24px; border-radius: var(--bento-radius-md); max-width: 420px; width: 90%; box-shadow: var(--bento-shadow-lg); }
         .confirm-dialog h3 { margin: 0 0 12px; font-size: 16px; color: var(--bento-text); }
         .confirm-dialog p { overflow-wrap: anywhere; margin: 0 0 20px; font-size: 13px; color: var(--bento-text-secondary); line-height: 1.6; white-space: pre-wrap; }
@@ -3220,7 +3220,7 @@ ${createUiV3({ language: this._lang }).css}
 
         </details>
 
-        <div class="confirm-overlay" id="confirm-overlay">
+        <div class="confirm-overlay" id="confirm-overlay" tabindex="-1">
           <div class="confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-msg">
             <h3 id="confirm-title">${this._lang === 'pl' ? 'Potwierdzenie' : 'Confirm'}</h3>
             <p id="confirm-msg"></p>
@@ -3264,10 +3264,11 @@ ${createUiV3({ language: this._lang }).css}
     // Confirm overlay wiring
     const overlay = this.shadowRoot.querySelector('#confirm-overlay');
     this.shadowRoot.querySelector('#confirm-cancel').addEventListener('click', () => this._closeConfirm());
-    const paused = event => event.currentTarget.getAttribute('aria-disabled') === 'true';
-    this.shadowRoot.querySelector('#confirm-ok').addEventListener('mousedown', event => { if (paused(event)) event.preventDefault(); });
-    this.shadowRoot.querySelector('#confirm-ok').addEventListener('click', async event => {
-      if (paused(event)) return;
+    const paused = () => this.shadowRoot.querySelector('#confirm-ok').getAttribute('aria-disabled') === 'true';
+    // The changed question is taller: the second click of a double click lands on its text and must not move the focus.
+    overlay.addEventListener('mousedown', event => { if (paused()) event.preventDefault(); });
+    this.shadowRoot.querySelector('#confirm-ok').addEventListener('click', async () => {
+      if (paused()) return;
       if (this._purgeQuestionOutdated()) return;
       const action = this._pendingConfirm;
       const token = this._confirmToken;

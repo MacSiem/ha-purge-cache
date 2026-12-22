@@ -15,6 +15,7 @@
 - On an http address the browser offers no Service Workers or Cache Storage. The question and the result now say so plainly, and **Clear EVERYTHING** no longer ends as incomplete with the page reload blocked.
 - The number of localStorage keys in the question leaves out the card's own display settings, which stay. An empty store says that there is nothing to remove. The key list then says **No keys to remove** instead of showing an empty frame.
 - A clean-up or a page reload chosen while the card is still counting cache entries is no longer ignored; the clean-up waits for the count to end.
+- Esc still closes the question after you click its text.
 - After **Clear EVERYTHING** the result no longer mentions other stores that were "not selected".
 - The page reload has its own button label (**Reload**, Polish: **Przeładuj**) and is translated in Polish; a long question opens at its first line.
 - Times in the action log follow the Home Assistant clock: "9:00:05 PM" on a 12-hour clock, "09:00:05" on a 24-hour clock, also in English with a 24-hour setting.
