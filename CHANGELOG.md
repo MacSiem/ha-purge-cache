@@ -4,8 +4,10 @@
 
 - Every clean-up asks first with a plain summary: what will be removed, with the number of keys, Service Workers, caches or entries and the size when the browser reports them, what is not affected, and that it cannot be undone. The confirm button names the action, for example **Remove 1,240 entries** or **Usuń 1 240 wpisów**. When a number is not known, the summary says so in words.
 - **Clear caches only** now asks for confirmation too, like the other clean-up actions.
+- localStorage and sessionStorage are read right before the question, so the count and the warning about your login and saved data match what is there. If new data appears in a store the question called empty, the card asks again instead of removing it.
 - A double tap on the confirm button runs the clean-up once; Cancel and Esc close the question, change nothing and return focus to the button you pressed.
 - Household members keep using the card as before: it only acts on their own browser, so no action is reserved for administrators.
+- The minimum Home Assistant version is now 2024.4.1, the oldest one that current HACS supports and this card is tested on.
 
 **Fixed**
 

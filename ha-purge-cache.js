@@ -43,7 +43,7 @@ const _PURGE_LIMIT = 512;
 // 4.4.1: the confirmation before an irreversible clean-up says in words what
 // is removed (with counts and size when this browser reports them), what is
 // not affected and that it cannot be undone; the confirm button names the
-// action. Counts come from the card's last read of this browser.
+// action. localStorage and sessionStorage are read right before the question.
 function _pcPlural(n, pl, forms) {
   if (!pl) return n === 1 ? forms[0] : forms[1];
   if (n === 1) return forms[0];
@@ -157,7 +157,9 @@ function _pcPurgeSummary(kind, stats, pl, key = null) {
     default:
       return null;
   }
-  return { text: [...lines, ...(nothing ? [] : [pl ? 'Tego nie można cofnąć.' : 'This cannot be undone.'])].join('\n\n'), button };
+  // Stores the question names as holding something; the confirm button compares them with a fresh read.
+  const holds = { localStorage: ['ls'], sessionStorage: ['ss'], serviceWorkers: ['sw'], cacheStorage: ['cs'], cachesOnly: ['sw', 'cs'], all: ['ls', 'ss', 'sw', 'cs'] }[kind]?.filter(store => !empty[store]) || [];
+  return { holds, text: [...lines, ...(nothing ? [] : [pl ? 'Tego nie można cofnąć.' : 'This cannot be undone.'])].join('\n\n'), button };
 }
 const _PURGE_NAME_LIMIT = 2048;
 const _PURGE_EXCLUSIONS = new Set(['ha-purge-cache-support-dismissed', 'purge-cache-tips-v1.0.0', 'purge-cache-help-open-v1']);
@@ -1630,27 +1632,59 @@ class HAPurgeCache extends HTMLElement {
   // Confirmation for an irreversible clean-up: the summary and the button
   // label follow the action and the current language.
   _confirmPurge(kind, onConfirm, key = null) {
-    const summary = _pcPurgeSummary(kind, this._stats, this._lang === 'pl', key);
+    const summary = this._purgeSummaryNow(kind, key);
     if (!summary) return;
     this._confirm(summary.text, onConfirm);
     if (!this._pendingConfirm) return;
-    this._confirmKind = { kind, key };
+    this._confirmKind = { kind, key, holds: summary.holds };
     const ok = this.shadowRoot.querySelector('#confirm-ok');
     if (ok) ok.textContent = summary.button;
+    // Service Workers and Cache Storage can only be read asynchronously: the open question is updated when that read ends.
+    if (['serviceWorkers', 'cacheStorage', 'cachesOnly', 'all'].includes(kind)) this._collectStats();
+  }
+
+  // This page writes to its own storage without any event the card could hear (a new login token,
+  // settings of another tool), so the question never relies on an earlier read of it.
+  _purgeSummaryNow(kind, key) {
+    this._stats.localStorage = this._readLocalStats();
+    this._stats.sessionStorage = this._readSessionStats();
+    return _pcPurgeSummary(kind, this._stats, this._lang === 'pl', key);
   }
 
   _refreshPurgeConfirm() {
     if (!this._confirmKind || !this._pendingConfirm) return;
-    const summary = _pcPurgeSummary(this._confirmKind.kind, this._stats, this._lang === 'pl', this._confirmKind.key);
-    this.shadowRoot.querySelector('#confirm-msg').textContent = summary.text;
-    this.shadowRoot.querySelector('#confirm-ok').textContent = summary.button;
+    const summary = this._purgeSummaryNow(this._confirmKind.kind, this._confirmKind.key);
+    const changed = this._confirmKind.changed ? `${this._lang === 'pl' ? 'Od otwarcia tego pytania pojawiły się tu nowe dane. Przeczytaj pytanie jeszcze raz.' : 'New data appeared here after this question opened. Please read it again.'}\n\n` : '';
+    const message = this.shadowRoot.querySelector('#confirm-msg'), ok = this.shadowRoot.querySelector('#confirm-ok');
+    if (message.textContent !== changed + summary.text) message.textContent = changed + summary.text;
+    if (ok.textContent !== summary.button) ok.textContent = summary.button;
+    return summary;
+  }
+
+  // A store the open question called empty holds something now: ask again instead of removing
+  // data nobody was warned about. The button pauses so that a double tap cannot skip the new text.
+  _purgeQuestionOutdated() {
+    if (!this._confirmKind || !this._pendingConfirm) return false;
+    const now = this._purgeSummaryNow(this._confirmKind.kind, this._confirmKind.key).holds;
+    if (now.every(store => this._confirmKind.holds.includes(store))) return false;
+    Object.assign(this._confirmKind, { holds: now, changed: true });
+    this._refreshPurgeConfirm();
+    const ok = this.shadowRoot.querySelector('#confirm-ok'), dialog = this.shadowRoot.querySelector('.confirm-dialog');
+    if (dialog) dialog.scrollTop = 0;
+    this.shadowRoot.querySelector('#confirm-cancel').focus({ preventScroll: true });
+    ok.disabled = true;
+    clearTimeout(this._confirmPause);
+    this._confirmPause = setTimeout(() => { ok.disabled = false; }, 1000);
+    return true;
   }
 
   _closeConfirm(restoreFocus = true) {
     const overlay = this.shadowRoot?.querySelector('#confirm-overlay');
     if (overlay) overlay.style.display = 'none';
     this._confirmKind = null;
+    clearTimeout(this._confirmPause);
     const ok = this.shadowRoot?.querySelector('#confirm-ok');
+    if (ok) ok.disabled = false;
     if (ok) ok.textContent = this._lang === 'pl' ? 'Przeładuj' : 'Reload';
     const origin = this._confirmOrigin;
     this._pendingConfirm = null;
@@ -1874,6 +1908,19 @@ class HAPurgeCache extends HTMLElement {
     } catch (_) { return { count: null, sizeKB: null, error: 'read_failed' }; }
   }
 
+  _readSessionStats() {
+    try {
+      let size = 0;
+      const count = sessionStorage.length;
+      if (count > _PURGE_LIMIT) throw new Error('bounded');
+      for (let i = 0; i < count; i++) {
+        const key = sessionStorage.key(i);
+        size += (key.length + (sessionStorage.getItem(key) || '').length) * 2;
+      }
+      return { count, sizeKB: (size / 1024).toFixed(1) };
+    } catch (_) { return { count: null, sizeKB: null, error: 'read_failed' }; }
+  }
+
   async _readOverview(token) {
     if (!this._current(token)) return;
     this._loading = true;
@@ -1885,18 +1932,7 @@ class HAPurgeCache extends HTMLElement {
     stats.localStorage = this._readLocalStats();
 
     // sessionStorage
-    try {
-      let ssSize = 0;
-      let ssCount = sessionStorage.length;
-      if (ssCount > _PURGE_LIMIT) throw new Error('bounded');
-      for (let i = 0; i < ssCount; i++) {
-        const key = sessionStorage.key(i);
-        ssSize += (key.length + (sessionStorage.getItem(key) || '').length) * 2;
-      }
-      stats.sessionStorage = { count: ssCount, sizeKB: (ssSize / 1024).toFixed(1) };
-    } catch (e) {
-      stats.sessionStorage = { count: null, sizeKB: null, error: 'read_failed' };
-    }
+    stats.sessionStorage = this._readSessionStats();
 
     // API getters themselves can throw in sandboxed or policy-restricted contexts.
     try {
@@ -1962,6 +1998,9 @@ class HAPurgeCache extends HTMLElement {
       if (this._current(token)) {
         this._loading = false;
         this._updateDisplay();
+        // Service Workers and caches are not user data: the question may start naming them without asking twice.
+        const summary = this._refreshPurgeConfirm();
+        if (summary) this._confirmKind.holds = [...new Set([...this._confirmKind.holds, ...summary.holds.filter(store => store === 'sw' || store === 'cs')])];
       }
     }
   }
@@ -2962,6 +3001,7 @@ ${createUiV3({ language: this._lang }).css}
         .confirm-dialog-btns { display: flex; gap: 8px; justify-content: flex-end; }
         .btn-cancel { padding: 8px 18px; border: 1px solid var(--bento-border); border-radius: var(--bento-radius-xs); background: var(--bento-bg); color: var(--bento-text); font-size: 13px; cursor: pointer; }
         .btn-confirm-ok { padding: 8px 18px; border: none; border-radius: var(--bento-radius-xs); background: var(--bento-error); color: #fff; font-size: 13px; font-weight: 600; cursor: pointer; }
+        .btn-confirm-ok:disabled { opacity: 0.5; cursor: default; }
 
         /* Dark mode */
         :host(.bento-dark) {
@@ -3214,6 +3254,7 @@ ${createUiV3({ language: this._lang }).css}
     const overlay = this.shadowRoot.querySelector('#confirm-overlay');
     this.shadowRoot.querySelector('#confirm-cancel').addEventListener('click', () => this._closeConfirm());
     this.shadowRoot.querySelector('#confirm-ok').addEventListener('click', async () => {
+      if (this._purgeQuestionOutdated()) return;
       const action = this._pendingConfirm;
       const token = this._confirmToken;
       this._closeConfirm();

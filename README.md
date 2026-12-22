@@ -8,7 +8,7 @@
   <a href="docs/screenshots/marketing/showcase-01.jpg"><img src="docs/screenshots/marketing/showcase-01-800.jpg" alt="See what your browser keeps" width="400"></a>
   <a href="docs/screenshots/marketing/showcase-02.jpg"><img src="docs/screenshots/marketing/showcase-02-800.jpg" alt="Clear caches, verified" width="400"></a><br>
   <a href="docs/screenshots/marketing/showcase-03.jpg"><img src="docs/screenshots/marketing/showcase-03-800.jpg" alt="Reload tool scripts" width="400"></a>
-  <a href="docs/screenshots/marketing/showcase-04.jpg"><img src="docs/screenshots/marketing/showcase-04-800.jpg" alt="Reset local settings safely" width="400"></a>
+  <a href="docs/screenshots/marketing/showcase-04.jpg"><img src="docs/screenshots/marketing/showcase-04-800.jpg" alt="Clear localStorage: logs you out, export data first" width="400"></a>
 </p>
 <!-- /marketing-gallery -->
 
@@ -36,10 +36,12 @@ storage area, review what was actually removed, and decide when to reload.
    blocks that button so a reload cannot hide its result.
 
 Success requires both the deletion acknowledgement and an independent readback.
-Partial results, failures and unknown outcomes remain distinct. Missing or denied
-browser APIs are unavailable. A verified empty store shows **No data**. A new
-entry created during cleanup is reported separately. The normal HTTP cache
-remains unconfirmed because browser JavaScript cannot verify that it was cleared.
+Partial results, failures and unknown outcomes remain distinct. A browser API
+that is not offered shows **No data**, as does a verified empty store; a denied
+one shows **Read failed**. On an http address browsers offer no Service Workers
+or Cache Storage, so there is nothing to clear there. A new entry created during
+cleanup is reported separately. The normal HTTP cache remains unconfirmed
+because browser JavaScript cannot verify that it was cleared.
 
 Cleanup captures at most 512 entries per storage area, with identifiers up to
 2,048 characters. If a reliable bounded snapshot cannot be read, that area is not
@@ -48,14 +50,16 @@ dismissal preferences are preserved and counted as excluded when observed.
 
 Every clean-up action, including **Clear caches only** and deleting one key,
 asks for confirmation first. The question says what will be removed (with the
-number of keys, Service Workers, caches or entries and the size when the
-browser reports them), what is not affected and that it cannot be undone, and
-the confirm button names the action, for example **Remove 1,240 entries**. A
-double tap runs the clean-up once. Confirmation starts on Cancel; Cancel and
-Escape change nothing and return focus to the button you pressed, and Tab,
-Enter and Space work from the keyboard. Cleanup never runs merely because the
-card is opened or updated. The card only acts on the browser it is open in, so
-household members can use it like administrators.
+number of keys, Service Workers, caches or entries and the size when the browser
+reports them), what is not affected and that it cannot be undone, and the
+confirm button names the action, for example **Remove 1,240 entries**.
+localStorage and sessionStorage are read right before the question; if new data
+appears in a store the question called empty, the card asks again. A double tap
+runs the clean-up once. Confirmation starts on Cancel; Cancel and Escape change
+nothing and return focus to the button you pressed, and Tab, Enter and Space
+work from the keyboard. Cleanup never runs merely because the card is opened or
+updated. The card only acts on the browser it is open in, so household members
+can use it like administrators.
 
 Storage counts and results update in place. The localStorage list has its own
 scroll area, so changes to the number of keys keep the dashboard layout steady.
