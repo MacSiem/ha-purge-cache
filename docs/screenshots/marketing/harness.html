@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Purge Cache marketing harness</title>
+<!--
+  Marketing screenshot harness for Purge Cache. The card inspects the real browser, so this page
+  seeds real browser state: localStorage/sessionStorage keys of a typical HA dashboard, one
+  registered service worker (/sw-modern.js), Cache Storage entries, and HACS-style tool scripts
+  under /hacsfiles/. Copy fixtures/* into the served root (see shots.json) before capturing.
+  Query: ?theme=light|dark&width=640
+-->
+<script src="/hacsfiles/mushroom/mushroom.js?hacstag=444350375400"></script>
+<script src="/hacsfiles/card-mod/card-mod.js?hacstag=190927524391"></script>
+<script src="/hacsfiles/ha-device-health/ha-device-health.js?hacstag=8812004543"></script>
+<script src="/hacsfiles/ha-vacuum-water-monitor/ha-vacuum-water-monitor.js?hacstag=8812005170"></script>
+<script src="/hacsfiles/ha-frigate-privacy/ha-frigate-privacy.js?hacstag=8812006910"></script>
+<script src="/hacsfiles/ha-network-map/ha-network-map.js?hacstag=8812005430"></script>
+<style>
+  html, body { margin: 0; padding: 24px; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  body.light { background: #f4f5f7; }
+  body.light ha-purge-cache { --card-background-color: #ffffff; --primary-background-color: #f4f5f7; --primary-text-color: #1f2937; --secondary-text-color: #6b7280; }
+  body.dark { background: #111318; }
+  body.dark ha-purge-cache { --card-background-color: #1c1e26; --primary-background-color: #111318; --primary-text-color: #e5e7eb; --secondary-text-color: #9ca3af; }
+  ha-purge-cache { display: block; }
+  home-assistant { display: none; }
+</style>
+</head>
+<body>
+<home-assistant></home-assistant>
+<script>
+(async function () {
+  const params = new URLSearchParams(location.search);
+  const theme = params.get('theme') === 'dark' ? 'dark' : 'light';
+  const width = Number(params.get('width')) || 640;
+  document.body.className = theme;
+
+  const json = o => JSON.stringify(o);
+  // Typical keys of a Home Assistant browser after a few weeks of use (values are invented).
+  const ls = {
+    hassTokens: json({ access_token: 'x'.repeat(180), token_type: 'Bearer', expires_in: 1800, hassUrl: 'http://homeassistant.local:8123', clientId: 'http://homeassistant.local:8123/', expires: Date.now() + 1500000, refresh_token: 'r'.repeat(128) }),
+    'frontend-energy-period': json({ period: 'week', start: '2026-12-14' }),
+    'ha-tools-vacuum-water-monitor-settings': json({ vacuum: 'vacuum.dreame_l20_ultra', tank_ml: 4500, refill_alert: 20, mop_pads: true, history_days: 30, zones: ['Kitchen', 'Living Room', 'Hallway'] }),
+    'ha-tools-device-health-settings': json({ battery_warn: 20, battery_crit: 10, offline_after_h: 12, hidden: ['sensor.garage_door_battery'], sort: 'battery', groups: ['Kitchen', 'Garden'] }),
+    'ha-tools-frigate-privacy-settings': json({ cameras: ['front_door', 'driveway', 'garden', 'garage'], default_pause_min: 30, notify: true }),
+    selectedTheme: json({ theme: 'default', dark: theme === 'dark', primaryColor: '#03a9f4' }),
+    selectedLanguage: json('en'),
+    dockedSidebar: json('docked'),
+    defaultPanel: json('lovelace-home'),
+    enableShortcuts: 'true',
+    vibrate: 'true',
+    'mushroom-chip-cache': json({ weather: 'sunny', temp: 6.4 }),
+    'ha-purge-cache-support-dismissed': '1',
+    'purge-cache-tips-v1.0.0': 'dismissed',
+  };
+  const ss = {
+    'lovelace-dashboard-scroll': '1240',
+    'ha-more-info-last-tab': 'history',
+  };
+  try {
+    localStorage.clear(); sessionStorage.clear();
+    for (const [k, v] of Object.entries(ls)) localStorage.setItem(k, v);
+    for (const [k, v] of Object.entries(ss)) sessionStorage.setItem(k, v);
+  } catch (e) {}
+
+  // Real service worker + Cache Storage so the card reads genuine browser state.
+  try { await navigator.serviceWorker.register('/sw-modern.js', { scope: '/' }); await navigator.serviceWorker.ready; } catch (e) {}
+  const origin = location.origin;
+  const cacheSpec = {
+    'workbox-precache-v2-http://homeassistant.local:8123/': ['/frontend_latest/app.a8f3c1.js', '/frontend_latest/core.51d2e0.js', '/frontend_latest/onboarding.9b07aa.js', '/static/icons/favicon-192x192.png', '/manifest.json', '/static/translations/en-4f2a9c.json'],
+    'frontend-latest-2026.12.3': ['/frontend_latest/chunk.3d91.js', '/frontend_latest/chunk.7a20.js', '/frontend_latest/chunk.b4c8.js', '/frontend_latest/chunk.e115.js'],
+    'hacsfiles-runtime': ['/hacsfiles/mushroom/mushroom.js', '/hacsfiles/card-mod/card-mod.js', '/hacsfiles/ha-device-health/ha-device-health.js'],
+    'camera-snapshots': ['/api/camera_proxy/camera.front_door', '/api/camera_proxy/camera.driveway'],
+  };
+  try {
+    for (const [name, urls] of Object.entries(cacheSpec)) {
+      const c = await caches.open(name);
+      for (const u of urls) await c.put(new Request(origin + u), new Response('/* cached */', { headers: { 'content-type': 'text/javascript' } }));
+    }
+  } catch (e) {}
+
+  // Minimal stand-in for HA's <ha-card> (a block container in real HA).
+  if (!customElements.get('ha-card')) customElements.define('ha-card', class extends HTMLElement {
+    constructor() { super(); this.attachShadow({ mode: 'open' }).innerHTML = '<style>:host{display:block}</style><slot></slot>'; }
+  });
+
+  // HA version shown in the card header comes from <home-assistant>.hass.config.version.
+  document.querySelector('home-assistant').hass = { config: { version: '2026.12.3' } };
+
+  await new Promise((ok, bad) => { const s = document.createElement('script'); s.src = '../../../ha-purge-cache.js'; s.onload = ok; s.onerror = bad; document.head.appendChild(s); });
+
+  const hass = {
+    language: 'en', locale: { language: 'en' },
+    themes: { darkMode: theme === 'dark' },
+    config: { version: '2026.12.3' },
+    user: { id: 'u1', name: 'Home Admin', is_admin: true },
+    states: {}, entities: {}, devices: {}, areas: {}, services: {},
+    connection: { subscribeEvents: () => Promise.resolve(() => {}), subscribeMessage: () => Promise.resolve(() => {}) },
+    callWS: async () => ({}),
+    callApi: async () => ({}),
+    callService: async () => ({}),
+  };
+  const card = document.createElement('ha-purge-cache');
+  card.id = 'card';
+  card.style.width = width + 'px';
+  card.setConfig({ type: 'custom:ha-purge-cache', show_support: false, inspect_cache_entries: true });
+  document.body.appendChild(card);
+  card.hass = hass;
+  setTimeout(() => { card.hass = { ...hass }; document.title = 'PC-READY'; }, 400);
+})();
+</script>
+</body>
+</html>

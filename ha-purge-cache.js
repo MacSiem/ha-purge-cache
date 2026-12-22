@@ -1,4 +1,4 @@
-/* HA Tools split — ha-purge-cache v4.4.1 (Unreleased) — single-tool standalone repo */
+/* HA Tools split — ha-purge-cache v4.4.1 (2026-12-22) — single-tool standalone repo */
 (function() {
 'use strict';
 

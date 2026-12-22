@@ -1,0 +1,81 @@
+{
+ "_setup": "cp -R docs/screenshots/marketing/fixtures/. <root>/ && cp docs/screenshots/marketing/harness.html <root>/docs/screenshots/marketing/ (root = git archive v4.4.0)",
+ "root": "/private/tmp/claude-501/s/313991504018/scratchpad/shots/render/ha-purge-cache-v4.4.0",
+ "out": "/Volumes/Samsung_SSD/dev/repos/ha-purge-cache-shots-20261221/docs/screenshots/marketing",
+ "dpr": 2,
+ "forbid": [
+  "QA ",
+  "QA_",
+  "Synthetic",
+  "synthetic",
+  "Demo",
+  "demo",
+  "Test ",
+  "Lorem",
+  "qa_"
+ ],
+ "shots": [
+  {
+   "file": "01-overview-light.png",
+   "url": "/docs/screenshots/marketing/harness.html?theme=light&width=640",
+   "maxHeight": 900,
+   "width": 640,
+   "viewport": 960,
+   "selector": "ha-purge-cache",
+   "wait": 2500
+  },
+  {
+   "file": "02-cache-storage-cleared-light.png",
+   "url": "/docs/screenshots/marketing/harness.html?theme=light&width=640",
+   "maxHeight": 1165,
+   "actions": [
+    {
+     "click": "ha-purge-cache >>> #btn-purge-cs",
+     "after": 800
+    },
+    {
+     "click": "ha-purge-cache >>> #confirm-ok",
+     "after": 2500
+    }
+   ],
+   "width": 640,
+   "viewport": 960,
+   "selector": "ha-purge-cache",
+   "wait": 2500
+  },
+  {
+   "file": "03-tool-scripts-dark.png",
+   "url": "/docs/screenshots/marketing/harness.html?theme=dark&width=640",
+   "maxHeight": 1062,
+   "actions": [
+    {
+     "click": "ha-purge-cache >>> #btn-reload-tools",
+     "after": 2500
+    }
+   ],
+   "width": 640,
+   "viewport": 960,
+   "selector": "ha-purge-cache",
+   "wait": 2500
+  },
+  {
+   "file": "04-localstorage-cleared-light.png",
+   "url": "/docs/screenshots/marketing/harness.html?theme=light&width=640",
+   "maxHeight": 1252,
+   "actions": [
+    {
+     "click": "ha-purge-cache >>> #btn-purge-ls",
+     "after": 800
+    },
+    {
+     "click": "ha-purge-cache >>> #confirm-ok",
+     "after": 2500
+    }
+   ],
+   "width": 640,
+   "viewport": 960,
+   "selector": "ha-purge-cache",
+   "wait": 2500
+  }
+ ]
+}

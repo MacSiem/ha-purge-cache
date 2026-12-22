@@ -1,6 +1,6 @@
 # Changelog — Purge Cache
 
-## 4.4.1 (Unreleased)
+## 4.4.1 (2026-12-22)
 
 - Every clean-up asks first with a plain summary: what will be removed, with the number of keys, Service Workers, caches or entries and the size when the browser reports them, what is not affected, and that it cannot be undone. The confirm button names the action, for example **Remove 1,240 entries** or **Usuń 1 240 wpisów**. When a number is not known, the summary says so in words.
 - **Clear caches only** now asks for confirmation too, like the other clean-up actions.
