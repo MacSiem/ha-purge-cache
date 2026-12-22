@@ -405,7 +405,7 @@ test('reviewed reload dialog and actual global count translate both ways without
    assert.equal(f.root.activeElement, cancel); assert.equal(f.card._pendingConfirm, callback);
    assert.equal(f.root.querySelector('#confirm-msg').textContent, f.card._reviewedReloadMessage());
    assert.equal(Number(scope.querySelector('.stat-num').textContent), f.w.localStorage.length);
-   assert.match(scope.textContent, language === 'pl' ? /kluczy/ : /keys/);
+   assert.match(scope.textContent, language === 'pl' ? /klucz/ : /key/);
    assert.equal(f.card._actionResult.action, 'deleteKey');
   }
   cancel.click(); assert.equal(f.root.activeElement, reload); assert.equal(f.card._reloadTimer, null);

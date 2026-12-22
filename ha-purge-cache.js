@@ -55,18 +55,28 @@ const _PC_WORDS = {
   entry: [['entry', 'entries'], ['wpis', 'wpisy', 'wpisów']],
   cache: [['cache', 'caches'], ['cache', 'cache', 'cache']],
   worker: [['Service Worker', 'Service Workers'], ['Service Worker', 'Service Workery', 'Service Workerów']],
+  registered: [['registered', 'registered'], ['zarejestrowany', 'zarejestrowane', 'zarejestrowanych']],
+  registration: [['registration', 'registrations'], ['rejestracja', 'rejestracje', 'rejestracji']],
+  script: [['script', 'scripts'], ['skrypt', 'skrypty', 'skryptów']],
 };
+const _pcWord = (n, word, pl) => _pcPlural(n, pl, _PC_WORDS[word][pl ? 1 : 0]);
+// "10.1 KB" in English, "10,1 KB" in Polish; the number and the unit stay on one line.
+const _pcKB = (kb, pl) => `${pl ? String(kb).replace('.', ',') : kb}\u00A0KB`;
+// Card fragments carry their number, so a language change re-inflects them without reading the browser again.
+const _pcWordHtml = (n, word, pl) => `<span data-count-word="${word}" data-count="${n}">${_pcWord(n, word, pl)}</span>`;
+const _pcCountHtml = (n, word, pl) => `<span data-count-text="${word}" data-count="${n}">${_pcCount(n, word, pl)}</span>`;
+const _pcSizeHtml = (kb, pl) => `<span data-size-kb="${kb}">${_pcKB(kb, pl)}</span>`;
 function _pcCount(n, word, pl) {
   let text;
   try { text = new Intl.NumberFormat(pl ? 'pl-PL' : 'en-US', { useGrouping: 'always' }).format(n); }
   catch (_) { text = String(n); }
-  return `${text} ${_pcPlural(n, pl, _PC_WORDS[word][pl ? 1 : 0])}`;
+  return `${text} ${_pcWord(n, word, pl)}`;
 }
 const _pcKnown = value => Number.isInteger(value) && value >= 0;
 function _pcPurgeSummary(kind, stats, pl, key = null) {
   const ls = stats?.localStorage || {}, ss = stats?.sessionStorage || {};
   const sw = stats?.serviceWorkers || {}, cs = stats?.cacheStorage || {};
-  const size = store => store.sizeKB != null && Number(store.sizeKB) > 0 ? (pl ? ` (około ${store.sizeKB} KB)` : ` (about ${store.sizeKB} KB)`) : '';
+  const size = store => store.sizeKB != null && Number(store.sizeKB) > 0 ? ` (${pl ? 'około' : 'about'} ${_pcKB(store.sizeKB, pl)})` : '';
   const keys = store => _pcKnown(store.count) ? _pcCount(store.count, 'key', pl) : (pl ? 'wszystkie klucze' : 'all keys');
   const workers = () => sw.unavailable ? (pl ? 'brak Service Workerów (niedostępne w tej przeglądarce)' : 'no Service Workers (not available in this browser)')
     : _pcKnown(sw.count) ? _pcCount(sw.count, 'worker', pl) : (pl ? 'wszystkie Service Workery' : 'all Service Workers');
@@ -74,8 +84,8 @@ function _pcPurgeSummary(kind, stats, pl, key = null) {
     ? cs.caches.reduce((sum, item) => sum + item.entries, 0) : null;
   const caches = () => cs.unavailable ? (pl ? 'brak Cache Storage (niedostępne w tej przeglądarce)' : 'no Cache Storage (not available in this browser)')
     : !_pcKnown(cs.count) ? (pl ? 'całe Cache Storage' : 'all of Cache Storage')
-    : entries != null ? (pl ? `${_pcCount(entries, 'entry', pl)} w ${_pcCount(cs.count, 'cache', pl)} Cache Storage` : `${_pcCount(entries, 'entry', pl)} in ${_pcCount(cs.count, 'cache', pl)} of Cache Storage`)
-    : (pl ? `${_pcCount(cs.count, 'cache', pl)} Cache Storage` : `${_pcCount(cs.count, 'cache', pl)} of Cache Storage`);
+    : entries != null ? (pl ? `${_pcCount(entries, 'entry', pl)} w ${_pcCount(cs.count, 'cache', pl)} (Cache Storage)` : `${_pcCount(entries, 'entry', pl)} in ${_pcCount(cs.count, 'cache', pl)} of Cache Storage`)
+    : (pl ? `${_pcCount(cs.count, 'cache', pl)} (Cache Storage)` : `${_pcCount(cs.count, 'cache', pl)} of Cache Storage`);
   const loginData = pl
     ? 'Razem z nimi znika logowanie do Home Assistant w tej przeglądarce, ustawienia paneli i dane, które narzędzia HA Tools trzymają tylko tutaj, np. zapisy Baby Tracker, trace z Trace Viewer i dane Sentence Manager. Najpierw wyeksportuj to, czego potrzebujesz.'
     : 'This also removes your Home Assistant login in this browser, panel settings and data that HA Tools keep only here, such as Baby Tracker records, Trace Viewer traces and Sentence Manager data. Export what you need first.';
@@ -1492,10 +1502,9 @@ class HAPurgeCache extends HTMLElement {
   // One summary feeds button, tile and compact.
   _smallSummary() {
     const s = this._smallStats, pl = this._lang === 'pl';
-    const plural = (n, one, few, many) => n === 1 ? one : pl && n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? few : many;
     const read = s && Number.isInteger(s.cacheStorage);
-    const value = read ? `${s.cacheStorage} ${pl ? plural(s.cacheStorage, 'cache', "cache'y", "cache'y") : plural(s.cacheStorage, 'cache', 'caches', 'caches')}` : '—';
-    const keys = Number.isInteger(s?.localStorage) ? `${s.localStorage} ${pl ? plural(s.localStorage, 'klucz', 'klucze', 'kluczy') : plural(s.localStorage, 'key', 'keys', 'keys')}` : '—';
+    const value = read ? _pcCount(s.cacheStorage, 'cache', pl) : '—';
+    const keys = Number.isInteger(s?.localStorage) ? _pcCount(s.localStorage, 'key', pl) : '—';
     // Same text shape before and after the first read, so only the numbers change.
     const secondary = `localStorage ${keys} · Service Workers ${Number.isInteger(s?.serviceWorkers) ? s.serviceWorkers : '—'}`;
     // ok = counts were read; idle = not read yet or this browser has no Cache Storage.
@@ -1666,11 +1675,7 @@ class HAPurgeCache extends HTMLElement {
         logHeader: 'Akcje',
         logReady: 'Purge Cache gotowy. Wybierz akcj\u0119.',
         lsKeysHeader: 'localStorage \u2014 klucze',
-        statKeys: 'kluczy',
-        statRegistered: 'zarejestrowanych',
-        statCaches: 'cache\'y',
-        statEntries: 'wpis\u00F3w',
-        statScripts: 'skrypt\u00F3w',
+        statScripts: 'Skrypty narzędzi',
         deleteKey: 'Usu\u0144 ten klucz',
         confirmHardReload: 'Wykona\u0107 Hard Reload?\n\nStrona zostanie ca\u0142kowicie prze\u0142adowana.\nNiezapisane dane mog\u0105 zosta\u0107 utracone.\n\nCzy kontynuowa\u0107?',
         logLsCleared: (n) => `\u2705 localStorage wyczyszczony (${n} kluczy usuni\u0119tych)`,
@@ -1726,11 +1731,7 @@ class HAPurgeCache extends HTMLElement {
         logHeader: 'Actions',
         logReady: 'Purge Cache ready. Choose an action.',
         lsKeysHeader: 'localStorage \u2014 keys',
-        statKeys: 'keys',
-        statRegistered: 'registered',
-        statCaches: 'caches',
-        statEntries: 'entries',
-        statScripts: 'scripts',
+        statScripts: 'Tool Scripts',
         deleteKey: 'Delete this key',
         confirmHardReload: 'Perform Hard Reload?\n\nThe page will be fully reloaded.\nUnsaved data may be lost.\n\nContinue?',
         logLsCleared: (n) => `\u2705 localStorage cleared (${n} keys deleted)`,
@@ -1796,6 +1797,10 @@ class HAPurgeCache extends HTMLElement {
     root.querySelectorAll("[data-locale-text]").forEach(node => {
       node.textContent = t[node.dataset.localeText];
     });
+    const pl = this._lang === 'pl';
+    root.querySelectorAll("[data-count-word]").forEach(node => { node.textContent = _pcWord(Number(node.dataset.count), node.dataset.countWord, pl); });
+    root.querySelectorAll("[data-count-text]").forEach(node => { node.textContent = _pcCount(Number(node.dataset.count), node.dataset.countText, pl); });
+    root.querySelectorAll("[data-size-kb]").forEach(node => { node.textContent = _pcKB(node.dataset.sizeKb, pl); });
     // These rich labels come exclusively from the fixed local dictionary.
     root.querySelectorAll("[data-locale-rich]").forEach(node => {
       node.innerHTML = t[node.dataset.localeRich];
@@ -2015,7 +2020,7 @@ class HAPurgeCache extends HTMLElement {
       node._overviewRendered = node.innerHTML;
     };
     const t = this._t;
-    const s = this._stats;
+    const s = this._stats, pl = this._lang === 'pl';
     if (!this._authorized()) return;
 
     // Update stat cards
@@ -2023,14 +2028,14 @@ class HAPurgeCache extends HTMLElement {
     if (lsEl && s.localStorage) {
       setMarkup(lsEl, s.localStorage.error
         ? `<span class="stat-num stat-unavail">—</span> <span class="stat-sub"><span data-locale-text="statReadFailed">${t.statReadFailed}</span></span>`
-        : `<span class="stat-num">${s.localStorage.count}</span> <span data-locale-text="statKeys">${t.statKeys}</span> <span class="stat-sub">(${s.localStorage.sizeKB} KB)</span>`);
+        : `<span class="stat-num">${s.localStorage.count}</span> ${_pcWordHtml(s.localStorage.count, 'key', pl)}${s.localStorage.sizeKB == null ? '' : ` <span class="stat-sub">(${_pcSizeHtml(s.localStorage.sizeKB, pl)})</span>`}`);
     }
 
     const ssEl = root.querySelector('#stat-ss');
     if (ssEl && s.sessionStorage) {
       setMarkup(ssEl, s.sessionStorage.error
         ? `<span class="stat-num stat-unavail">—</span> <span class="stat-sub"><span data-locale-text="statReadFailed">${t.statReadFailed}</span></span>`
-        : `<span class="stat-num">${s.sessionStorage.count}</span> <span data-locale-text="statKeys">${t.statKeys}</span> <span class="stat-sub">(${s.sessionStorage.sizeKB} KB)</span>`);
+        : `<span class="stat-num">${s.sessionStorage.count}</span> ${_pcWordHtml(s.sessionStorage.count, 'key', pl)}${s.sessionStorage.sizeKB == null ? '' : ` <span class="stat-sub">(${_pcSizeHtml(s.sessionStorage.sizeKB, pl)})</span>`}`);
     }
 
     const swEl = root.querySelector('#stat-sw');
@@ -2040,7 +2045,7 @@ class HAPurgeCache extends HTMLElement {
       } else if (s.serviceWorkers.unavailable) {
         setMarkup(swEl, `<span class="stat-num stat-unavail">\u2014</span> <span class="stat-sub"><span data-locale-text="statUnavailable">${t.statUnavailable}</span></span>`);
       } else {
-        setMarkup(swEl, `<span class="stat-num">${s.serviceWorkers.count}</span> <span data-locale-text="statRegistered">${t.statRegistered}</span>`);
+        setMarkup(swEl, `<span class="stat-num">${s.serviceWorkers.count}</span> ${_pcWordHtml(s.serviceWorkers.count, 'registered', pl)}`);
       }
     }
 
@@ -2051,15 +2056,15 @@ class HAPurgeCache extends HTMLElement {
       } else if (s.cacheStorage.unavailable) {
         setMarkup(csEl, `<span class="stat-num stat-unavail">\u2014</span> <span class="stat-sub"><span data-locale-text="statUnavailable">${t.statUnavailable}</span></span>`);
       } else {
-      const total = s.cacheStorage.caches.every(c => Number.isInteger(c.entries)) ? s.cacheStorage.caches.reduce((sum, c) => sum + c.entries, 0) : '—';
-      setMarkup(csEl, `<span class="stat-num">${s.cacheStorage.count}</span> <span data-locale-text="statCaches">${t.statCaches}</span> <span class="stat-sub">(${total} <span data-locale-text="statEntries">${t.statEntries}</span>)</span>`);
+      const total = s.cacheStorage.caches.every(c => Number.isInteger(c.entries)) ? s.cacheStorage.caches.reduce((sum, c) => sum + c.entries, 0) : null;
+      setMarkup(csEl, `<span class="stat-num">${s.cacheStorage.count}</span> ${_pcWordHtml(s.cacheStorage.count, 'cache', pl)}${total == null ? '' : ` <span class="stat-sub">(${_pcCountHtml(total, 'entry', pl)})</span>`}`);
       }
     }
 
     const tsEl = root.querySelector('#stat-ts');
     if (tsEl && s.toolScripts) {
-      const count = Number.isInteger(s.toolScripts.count) ? s.toolScripts.count : 'N/A';
-      setMarkup(tsEl, `<span class="stat-num">${count}</span> <span data-locale-text="statScripts">${t.statScripts}</span>`);
+      const count = Number.isInteger(s.toolScripts.count) ? s.toolScripts.count : null;
+      setMarkup(tsEl, count == null ? '<span class="stat-num stat-unavail">—</span>' : `<span class="stat-num">${count}</span> ${_pcWordHtml(count, 'script', pl)}`);
     }
 
     // HA version
@@ -2100,7 +2105,7 @@ class HAPurgeCache extends HTMLElement {
     const html = keys.filter(k => !_PURGE_EXCLUSIONS.has(k.key)).map(k => `
       <div class="key-row">
         <span class="key-name" title="${escapeValue(k.key)}">${escapeValue(k.key.length > 40 ? k.key.substring(0, 37) + '...' : k.key)}</span>
-        <span class="key-size">${k.sizeKB} KB</span>
+        <span class="key-size">${k.sizeKB === '—' ? '—' : _pcSizeHtml(k.sizeKB, this._lang === 'pl')}</span>
         <button class="btn-sm btn-danger" data-key="${escapeValue(k.key)}" title="${t.deleteKey}" aria-label="${t.deleteKey}: ${escapeValue(k.key)}">\u2715</button>
       </div>
     `).join('');
@@ -2486,11 +2491,11 @@ class HAPurgeCache extends HTMLElement {
       return;
     }
     const count = row.after + (row.store === 'localStorage' ? row.untouchedAfter ?? 0 : 0);
-    const label = row.store === 'serviceWorkers' ? 'statRegistered' : row.store === 'cacheStorage' ? 'statCaches' : 'statKeys';
+    const word = row.store === 'serviceWorkers' ? 'registered' : row.store === 'cacheStorage' ? 'cache' : 'key';
     this._stats[row.store] = row.store === 'cacheStorage'
       ? { count, caches: row.afterNames.map(name => ({ name, entries: null })) }
       : { count, sizeKB: null, scopes: [] };
-    node.innerHTML = `<span class="stat-num">${count}</span> <span data-locale-text="${label}">${t[label]}</span>`;
+    node.innerHTML = `<span class="stat-num">${count}</span> ${_pcWordHtml(count, word, this._lang === 'pl')}`;
     if (row.store === 'localStorage') this._renderLsKeys(row.afterNames);
   }
 
@@ -2565,8 +2570,9 @@ class HAPurgeCache extends HTMLElement {
     const pl = this._lang === 'pl';
     const ui = createUiV3({ language: this._lang });
     const labels = pl
-      ? { before: 'Przed', after: 'Po', removed: 'Usunięte', failed: 'Nieusunięte', unknown: 'Nieznane', untouched: 'Wyłączone z usuwania (odczytane)', refetched: 'Pobrane ponownie', keys: 'klucze', caches: 'cache', registrations: 'rejestracje', refetches: 'skrypty' }
-      : { before: 'Before', after: 'After', removed: 'Removed', failed: 'Failed', unknown: 'Unknown', untouched: 'Excluded (observed)', refetched: 'Refetched', keys: 'keys', caches: 'caches', registrations: 'registrations', refetches: 'scripts' };
+      ? { before: 'Przed', after: 'Po', removed: 'Usunięte', failed: 'Nieusunięte', unknown: 'Nieznane', untouched: 'Wyłączone z usuwania (odczytane)', refetched: 'Pobrane ponownie' }
+      : { before: 'Before', after: 'After', removed: 'Removed', failed: 'Failed', unknown: 'Unknown', untouched: 'Excluded (observed)', refetched: 'Refetched' };
+    const units = { keys: 'key', caches: 'cache', registrations: 'registration', refetches: 'script' };
     const count = value => value == null ? (pl ? 'nieznane' : 'unknown') : String(value);
     const storeNames = pl
       ? { localStorage: 'localStorage', sessionStorage: 'sessionStorage', cacheStorage: 'Cache Storage', serviceWorkers: 'Service Workers', toolScripts: 'Skrypty narzędzi HA Tools' }
@@ -2579,7 +2585,7 @@ class HAPurgeCache extends HTMLElement {
       const scale = Math.max(1, ...[row.before, row.after].filter(measured));
       const comparison = ['before', 'after'].map(field => {
         const value = row[field];
-        const text = measured(value) ? `${value} ${labels[row.unit]}` : count(null);
+        const text = measured(value) ? _pcCount(value, units[row.unit], pl) : count(null);
         const bar = measured(value) ? `<div class="comparison-track" aria-hidden="true"><div class="comparison-fill" style="width:${value / scale * 100}%"></div></div>` : '';
         return `<div class="comparison-row"><span>${labels[field]}: ${text}</span>${bar}</div>`;
       }).join('');
@@ -2722,7 +2728,7 @@ ${createUiV3({ language: this._lang }).css}
         /* Stats Grid */
         .stats-grid {
           display: grid;
-          grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+          grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
           gap: 12px;
           margin-bottom: 20px;
           box-sizing: border-box;
@@ -2738,7 +2744,8 @@ ${createUiV3({ language: this._lang }).css}
           min-width: 0;
         }
         .stat-label { font-size: 12px; font-weight: 600; color: var(--bento-text-secondary); letter-spacing: 0.04em; margin-bottom: 6px; word-break: normal; }
-        .stat-value { font-size: 14px; font-weight: 500; word-break: break-word; overflow: hidden; }
+        .stat-value { font-size: 13px; font-weight: 500; word-break: break-word; overflow: hidden; }
+        .stat-sub [data-count-text], .stat-sub [data-size-kb] { white-space: nowrap; }
         /* Reserve space for counts plus optional storage details during background reads. */
         #stat-ls, #stat-ss, #stat-cs { min-block-size: 48px; }
         .stat-num { font-size: 22px; font-weight: 700; color: var(--bento-primary); }
@@ -3042,7 +3049,7 @@ ${createUiV3({ language: this._lang }).css}
                 <div class="stat-value" id="stat-cs">\u2022\u2022\u2022</div>
               </div>
               <div class="stat-card">
-                <div class="stat-label">Tool Scripts</div>
+                <div class="stat-label" data-locale-text="statScripts">${t.statScripts}</div>
                 <div class="stat-value" id="stat-ts">\u2022\u2022\u2022</div>
               </div>
             </div>

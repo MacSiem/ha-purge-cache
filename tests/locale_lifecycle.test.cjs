@@ -107,7 +107,7 @@ test('cached statistics and key controls translate without reading or replacing 
     deletion.focus();
     Object.defineProperty(f.dom.window, 'localStorage', { get() { throw Error('locale must not read storage'); }, configurable: true });
     card.hass = { language: 'pl-PL', user: { is_admin: true } };
-    assert.equal(root.querySelector('#stat-ls [data-locale-text]').textContent, card._t.statKeys);
+    assert.equal(root.querySelector('#stat-ls [data-count-word]').textContent, 'klucz');
     assert.equal(root.querySelector('#stat-sw [data-locale-text]').textContent, card._t.statUnavailable);
     assert.equal(deletion.getAttribute('aria-label'), `${card._t.deleteKey}: authored-key`);
     assert.equal(root.querySelector('.key-row'), row);

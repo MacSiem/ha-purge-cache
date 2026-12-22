@@ -43,7 +43,7 @@ test('every irreversible action asks first; the summary names what goes, what st
   const f = await setup();
   try {
     const cases = [
-      ['btn-purge-ls', /^Removes 12 keys from localStorage in this browser \(about [\d.]+ KB\)\./, /Not affected: sessionStorage, Service Workers, Cache Storage/, 'Remove 12 keys'],
+      ['btn-purge-ls', /^Removes 12 keys from localStorage in this browser \(about [\d.]+\sKB\)\./, /Not affected: sessionStorage, Service Workers, Cache Storage/, 'Remove 12 keys'],
       ['btn-purge-ss', /^Removes 1 key of this session's data/, /Not affected: your login normally stays/, 'Remove 1 key'],
       ['btn-purge-sw', /^Unregisters 2 Service Workers of this site\./, /Not affected: your login, localStorage, sessionStorage/, 'Unregister 2 Service Workers'],
       ['btn-purge-cs', /^Removes 1,240 entries in 2 caches of Cache Storage\./, /Not affected: your login, localStorage, sessionStorage, Service Workers/, 'Remove 1,240 entries'],
@@ -70,7 +70,7 @@ test('Polish: grouped numbers, plural forms and a button that names the action',
   const f = await setup({ language: 'pl-PL' });
   try {
     f.root.getElementById('btn-purge-cs').click();
-    assert.match(message(f.root), /^Usunie 1\s240 wpisów w 2 cache Cache Storage\./);
+    assert.match(message(f.root), /^Usunie 1\s240 wpisów w 2 cache \(Cache Storage\)\./);
     assert.match(message(f.root), /Bez zmian: logowanie, localStorage, sessionStorage, Service Workers i dane w Home Assistant\./);
     assert.match(message(f.root), /Tego nie można cofnąć\.$/);
     assert.match(okLabel(f.root), /^Usuń 1\s240 wpisów$/);

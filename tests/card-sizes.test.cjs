@@ -96,7 +96,7 @@ test('the small card never opens a cache and never polls',async()=>{
 test('Polish summary uses the localized name and units',async()=>{
   const e=env();try{
     const card=e.make({variant:'button'},{h:e.hass({language:'pl',locale:{language:'pl'}})});await wait();
-    assert.match(text(card),/Wyczyść Cache/);assert.match(text(card),/2 cache'y/);assert.match(text(card),/localStorage 2 klucze/);
+    assert.match(text(card),/Wyczyść Cache/);assert.match(text(card),/2 cache(?!')/);assert.match(text(card),/localStorage 2 klucze/);
     for(let i=0;i<3;i++)e.w.localStorage.setItem('synthetic-p'+i,'1');e.w.dispatchEvent(new e.w.StorageEvent('storage'));await wait();
     assert.match(text(card),/localStorage 5 kluczy/);
   }finally{e.close();}

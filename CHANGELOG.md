@@ -11,6 +11,7 @@
 
 - Service Workers and Cache Storage that the browser does not offer show **No data** (Polish: **Brak danych**) instead of a raw "unavailable".
 - Times in the action log follow the Home Assistant clock: "9:00:05 PM" on a 12-hour clock, "09:00:05" on a 24-hour clock, also in English with a 24-hour setting.
+- Numbers on the card and in the result read correctly in both languages: "1 cache", "2 klucze", "1 skrypt", and sizes use a decimal comma in Polish ("10,1 KB"). The "Tool Scripts" heading is translated and long Polish words are no longer split in narrow columns.
 - A name that is cut off on a Button or Tile shows in full when you point at it. (The same change goes to the shared card layout module, ha-tools-shared 1.0.4.)
 
 ## 4.4.0 (2026-12-07)
