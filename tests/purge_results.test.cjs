@@ -236,7 +236,7 @@ test('single-key confirmation cancels safely, restores focus, traps Tab and supp
    trigger.click(); ok.focus(); ok.dispatchEvent(new w.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })); await tick();
    assert.equal(w.localStorage.getItem('one'), null); assert.equal(w.localStorage.getItem('two'), 'retain');
    assert.equal(root.activeElement, root.querySelector('#keys-toggle'));
-   if (key === 'Enter') { w.localStorage.setItem('one', 'discard'); await card._collectStats(); trigger = root.querySelector('[data-key="one"]'); }
+   if (key === 'Enter') { w.localStorage.setItem('one', 'discard'); await card._collectStats(); trigger = root.querySelector('[data-key="one"]'); await new Promise(resolve => setTimeout(resolve, 650)); }
   }
   const row = selected(card, 'localStorage'); assert.equal(row.before, 1); assert.equal(row.after, 0); assert.deepEqual(plain(row.removedNames), ['one']);
  } finally { f.dom.window.close(); }

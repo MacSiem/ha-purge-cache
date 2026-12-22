@@ -66,6 +66,7 @@ for (const [language, login, undo, removeTwo, again] of [
         f.$('confirm-ok').click(); await tick();
         assert.equal(f.w.localStorage.getItem('hassTokens'), null, 'confirmed after reading the new question');
         assert.equal(f.open(), false);
+        await new Promise(resolve => setTimeout(resolve, 650)); // the next question is not part of a click series
       }
     } finally { f.dom.window.close(); }
   });
@@ -142,5 +143,24 @@ test('the login warning reads correctly for one key and for many', async () => {
     f.$('btn-purge-ls').click();
     assert.match(f.$('confirm-msg').textContent, /Usunie 1 klucz z localStorage[^]*Znika też logowanie do Home Assistant/);
     assert.doesNotMatch(f.$('confirm-msg').textContent, /Razem z nimi/);
+  } finally { f.dom.window.close(); }
+});
+
+test('quick repeated clicks on confirm cannot confirm the next question unread', async () => {
+  const f = await setup('en');
+  try {
+    f.w.localStorage.setItem('data', 'x'); f.w.sessionStorage.setItem('form', 'y');
+    f.$('btn-purge-ls').click(); f.$('confirm-ok').click(); await tick();
+    assert.equal(f.w.localStorage.getItem('data'), null);
+    f.$('btn-purge-ss').click(); assert.equal(f.open(), true);
+    f.$('confirm-ok').click(); await tick();
+    assert.equal(f.w.sessionStorage.getItem('form'), 'y', 'the third click of a series removes nothing');
+    assert.equal(f.open(), true); assert.equal(f.card.shadowRoot.activeElement.id, 'confirm-cancel');
+    await new Promise(resolve => setTimeout(resolve, 1050));
+    f.$('confirm-ok').click(); await tick();
+    assert.equal(f.w.sessionStorage.getItem('form'), null, 'a deliberate click works after the pause');
+    await new Promise(resolve => setTimeout(resolve, 1050));
+    f.w.sessionStorage.setItem('form', 'z'); f.$('btn-purge-ss').click(); f.$('confirm-ok').click(); await tick();
+    assert.equal(f.w.sessionStorage.getItem('form'), null, 'an ordinary question has no pause');
   } finally { f.dom.window.close(); }
 });

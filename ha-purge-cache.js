@@ -1628,6 +1628,9 @@ class HAPurgeCache extends HTMLElement {
     this.shadowRoot.querySelector('#confirm-cancel').focus({ preventScroll: true });
     const dialog = this.shadowRoot.querySelector('.confirm-dialog');
     if (dialog) dialog.scrollTop = 0; // a long summary starts at its first line
+    // Repeated clicks on the last confirm button can fall through to a button under it and open this
+    // question; the next click of that series must not confirm it unread.
+    if (Date.now() - this._confirmedAt < 600) this._pauseConfirm();
   }
 
   // Confirmation for an irreversible clean-up: the summary and the button
@@ -1670,14 +1673,19 @@ class HAPurgeCache extends HTMLElement {
     if (now.every(store => this._confirmKind.holds.includes(store))) return false;
     Object.assign(this._confirmKind, { holds: now, changed: true });
     this._refreshPurgeConfirm();
-    const ok = this.shadowRoot.querySelector('#confirm-ok'), dialog = this.shadowRoot.querySelector('.confirm-dialog');
+    const dialog = this.shadowRoot.querySelector('.confirm-dialog');
     if (dialog) dialog.scrollTop = 0;
     this.shadowRoot.querySelector('#confirm-cancel').focus({ preventScroll: true });
-    // Not `disabled`: the second click of a double click on a disabled button would take the focus off Cancel.
+    this._pauseConfirm();
+    return true;
+  }
+
+  // Not `disabled`: the second click of a double click on a disabled button would take the focus off Cancel.
+  _pauseConfirm() {
+    const ok = this.shadowRoot.querySelector('#confirm-ok');
     ok.setAttribute('aria-disabled', 'true');
     clearTimeout(this._confirmPause);
     this._confirmPause = setTimeout(() => ok.removeAttribute('aria-disabled'), 1000);
-    return true;
   }
 
   _closeConfirm(restoreFocus = true) {
@@ -3273,6 +3281,7 @@ ${createUiV3({ language: this._lang }).css}
       const action = this._pendingConfirm;
       const token = this._confirmToken;
       this._closeConfirm();
+      this._confirmedAt = Date.now();
       try { if (action && token && this._current(token)) await action(); }
       catch (_) { this._addLog(this._lang === 'pl' ? 'Nie można potwierdzić akcji.' : 'Action could not be confirmed.', 'error'); }
     });
