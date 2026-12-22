@@ -174,6 +174,22 @@ test('a double click that opens a question does not confirm it', async () => {
   } finally { f.dom.window.close(); }
 });
 
+test('the second press of a double click leaves the focus on Cancel', async () => {
+  const f = await setup('en');
+  const tap = pointer(f);
+  const press = (id, x, y) => {
+    const event = new f.w.MouseEvent('mousedown', { bubbles: true, cancelable: true, composed: true, detail: 2, clientX: x, clientY: y });
+    Object.defineProperty(event, 'timeStamp', { value: f.w.performance.now() });
+    f.$(id).dispatchEvent(event); return event.defaultPrevented;
+  };
+  try {
+    tap('btn-purge-all'); assert.equal(f.open(), true);
+    assert.equal(f.card.shadowRoot.activeElement?.id, 'confirm-cancel');
+    assert.equal(press('confirm-overlay', 105, 100), true, 'same place: the focus stays');
+    assert.equal(press('confirm-overlay', 200, 200), false, 'elsewhere: a normal press');
+  } finally { f.dom.window.close(); }
+});
+
 test('a series of quick clicks on confirm presses nothing else', async () => {
   const f = await setup('en');
   const tap = pointer(f);

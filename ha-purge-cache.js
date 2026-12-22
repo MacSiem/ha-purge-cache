@@ -1590,6 +1590,8 @@ class HAPurgeCache extends HTMLElement {
     this._lang = (navigator.language || '').startsWith('pl') ? 'pl' : 'en';
     this.attachShadow({ mode: 'open' });
     this.shadowRoot.addEventListener('click', event => this._oneClickPerSeries(event), true);
+    // The second press of a double click lands on the question that has just opened and must not take the focus off Cancel.
+    this.shadowRoot.addEventListener('mousedown', event => { if (this._inClickSeries(event)) event.preventDefault(); }, true);
     this._hass = null;
     this._stats = {};
     this._showConfirm = false;
@@ -1682,11 +1684,15 @@ class HAPurgeCache extends HTMLElement {
   // nobody has read, or press the button behind it. A click on a button of the card starts a series: further clicks
   // at the same place, each less than a second after the one before, do nothing. Keyboard clicks (detail 0) and
   // clicks elsewhere are not affected.
+  _inClickSeries(event) {
+    const last = this._clickSeries;
+    return !!last && event.timeStamp - last.at < 1000 && Math.hypot(event.clientX - last.x, event.clientY - last.y) <= 30;
+  }
+
   _oneClickPerSeries(event) {
     if (!event.detail) return;
-    const last = this._clickSeries;
     const now = { x: event.clientX, y: event.clientY, at: event.timeStamp };
-    if (last && now.at - last.at < 1000 && Math.hypot(now.x - last.x, now.y - last.y) <= 30) {
+    if (this._inClickSeries(event)) {
       this._clickSeries = now;
       event.preventDefault(); event.stopImmediatePropagation();
       return;
