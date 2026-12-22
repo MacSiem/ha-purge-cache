@@ -1603,6 +1603,7 @@ class HAPurgeCache extends HTMLElement {
     this._connection = undefined;
     this._pendingEffects = new Set();
     this._pendingStats = new Set();
+    this._cacheOpening = null;
     this._operationDeadline = null;
     this._operationTimedOut = false;
     this._boundConnection = null;
@@ -1614,7 +1615,7 @@ class HAPurgeCache extends HTMLElement {
   }
 
   _confirm(message, onConfirm) {
-    if (!this.isConnected || !this._authorized() || this._operationPromise || this._pendingEffects.size || this._reloadTimer) return;
+    if (!this.isConnected || !this._authorized() || this._operationPromise || this._effectsPending() || this._reloadTimer) return;
     this._confirmToken = this._token();
     const overlay = this.shadowRoot?.querySelector('#confirm-overlay');
     const msgEl = this.shadowRoot?.querySelector('#confirm-msg');
@@ -1672,9 +1673,10 @@ class HAPurgeCache extends HTMLElement {
     const ok = this.shadowRoot.querySelector('#confirm-ok'), dialog = this.shadowRoot.querySelector('.confirm-dialog');
     if (dialog) dialog.scrollTop = 0;
     this.shadowRoot.querySelector('#confirm-cancel').focus({ preventScroll: true });
-    ok.disabled = true;
+    // Not `disabled`: the second click of a double click on a disabled button would take the focus off Cancel.
+    ok.setAttribute('aria-disabled', 'true');
     clearTimeout(this._confirmPause);
-    this._confirmPause = setTimeout(() => { ok.disabled = false; }, 1000);
+    this._confirmPause = setTimeout(() => ok.removeAttribute('aria-disabled'), 1000);
     return true;
   }
 
@@ -1684,7 +1686,7 @@ class HAPurgeCache extends HTMLElement {
     this._confirmKind = null;
     clearTimeout(this._confirmPause);
     const ok = this.shadowRoot?.querySelector('#confirm-ok');
-    if (ok) ok.disabled = false;
+    ok?.removeAttribute('aria-disabled');
     if (ok) ok.textContent = this._lang === 'pl' ? 'Przeładuj' : 'Reload';
     const origin = this._confirmOrigin;
     this._pendingConfirm = null;
@@ -1963,7 +1965,8 @@ class HAPurgeCache extends HTMLElement {
           // Preserve the existing count capability. The optional setting can
           // disable opening caches; selected purge readback never opens them.
           if (this._config?.inspect_cache_entries !== false && typeof cacheApi.open === 'function') {
-            const cache = await this._bounded(cacheApi.open(name), true);
+            this._cacheOpening = Promise.resolve(cacheApi.open(name));
+            const cache = await this._bounded(this._cacheOpening, true);
             if (!this._current(token)) return;
             const keys = await this._bounded(cache.keys());
             if (!this._current(token)) return;
@@ -2257,10 +2260,15 @@ class HAPurgeCache extends HTMLElement {
   }
 
   _refreshActionControls() {
-    const disabled = !this.isConnected || !this._authorized() || !!this._operationPromise || this._pendingEffects.size > 0;
+    const disabled = !this.isConnected || !this._authorized() || !!this._operationPromise || this._effectsPending();
     this.shadowRoot?.querySelectorAll('.action-btn, button[data-key]').forEach(button => {
       button.disabled = disabled || (button.id === 'btn-hard-reload' && this._actionResult && !['success', 'no_data'].includes(this._actionResult.status));
     });
+  }
+
+  // The overview opens a cache only to count its entries. An action waits for that instead of being ignored.
+  _effectsPending() {
+    return [...this._pendingEffects].some(effect => effect !== this._cacheOpening);
   }
 
   async _bounded(promise, mayWrite = false) {
@@ -2552,7 +2560,8 @@ class HAPurgeCache extends HTMLElement {
   _runSelected(action, stores, key = null) {
     if (!this.isConnected || !this._authorized()) return Promise.resolve(null);
     if (this._operationPromise) return this._operationPromise;
-    if (this._pendingEffects.size) return Promise.resolve(this._actionResult);
+    if (this._effectsPending()) return Promise.resolve(this._actionResult);
+    const opening = this._pendingEffects.has(this._cacheOpening) ? this._cacheOpening : null;
     this._operationTimedOut = false; this._operationDeadline = Date.now() + 15000;
     this._epoch++; // In-flight overview reads cannot overwrite the action's newer evidence.
     const token = this._token();
@@ -2561,6 +2570,8 @@ class HAPurgeCache extends HTMLElement {
     this._renderResult();
     // Yield once so the coalescing slot is installed before any producer runs.
     const operation = Promise.resolve().then(async () => {
+      // An open that ends later could bring a deleted cache back.
+      if (opening) await this._bounded(opening.catch(() => {}));
       const components = [];
       for (const store of stores) {
         if (!this._current(token)) return null;
@@ -2656,7 +2667,7 @@ class HAPurgeCache extends HTMLElement {
 
   _hardReload(reviewed = false) {
     if (reviewed !== true) return;
-    if (!this.isConnected || !this._authorized() || this._operationPromise || this._pendingEffects.size || this._reloadTimer ||
+    if (!this.isConnected || !this._authorized() || this._operationPromise || this._effectsPending() || this._reloadTimer ||
         this._actionResult && !['success', 'no_data'].includes(this._actionResult.status)) return;
     const token = this._token();
     this._actionResult = { action: 'hardReload', status: 'unconfirmed', components: [], epoch: token.epoch,
@@ -3001,7 +3012,7 @@ ${createUiV3({ language: this._lang }).css}
         .confirm-dialog-btns { display: flex; gap: 8px; justify-content: flex-end; }
         .btn-cancel { padding: 8px 18px; border: 1px solid var(--bento-border); border-radius: var(--bento-radius-xs); background: var(--bento-bg); color: var(--bento-text); font-size: 13px; cursor: pointer; }
         .btn-confirm-ok { padding: 8px 18px; border: none; border-radius: var(--bento-radius-xs); background: var(--bento-error); color: #fff; font-size: 13px; font-weight: 600; cursor: pointer; }
-        .btn-confirm-ok:disabled { opacity: 0.5; cursor: default; }
+        .btn-confirm-ok[aria-disabled="true"] { opacity: 0.5; cursor: default; }
 
         /* Dark mode */
         :host(.bento-dark) {
@@ -3253,7 +3264,10 @@ ${createUiV3({ language: this._lang }).css}
     // Confirm overlay wiring
     const overlay = this.shadowRoot.querySelector('#confirm-overlay');
     this.shadowRoot.querySelector('#confirm-cancel').addEventListener('click', () => this._closeConfirm());
-    this.shadowRoot.querySelector('#confirm-ok').addEventListener('click', async () => {
+    const paused = event => event.currentTarget.getAttribute('aria-disabled') === 'true';
+    this.shadowRoot.querySelector('#confirm-ok').addEventListener('mousedown', event => { if (paused(event)) event.preventDefault(); });
+    this.shadowRoot.querySelector('#confirm-ok').addEventListener('click', async event => {
+      if (paused(event)) return;
       if (this._purgeQuestionOutdated()) return;
       const action = this._pendingConfirm;
       const token = this._confirmToken;

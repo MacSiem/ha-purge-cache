@@ -58,7 +58,9 @@ for (const [language, login, undo, removeTwo, again] of [
         assert.equal(f.w.localStorage.getItem('hassTokens'), 'y');
         assert.equal(f.open(), true);
         assert.match(f.text(), again); assert.match(f.text(), login); assert.match(f.text(), undo);
-        assert.equal(f.$('confirm-ok').disabled, true);
+        assert.equal(f.$('confirm-ok').getAttribute('aria-disabled'), 'true');
+        const press = new f.w.MouseEvent('mousedown', { bubbles: true, cancelable: true });
+        f.$('confirm-ok').dispatchEvent(press); assert.equal(press.defaultPrevented, true, 'focus stays on Cancel');
         assert.equal(f.card.shadowRoot.activeElement.id, 'confirm-cancel');
         await new Promise(resolve => setTimeout(resolve, 1050));
         f.$('confirm-ok').click(); await tick();
@@ -76,7 +78,7 @@ test('a cancelled second question leaves the next question active', async () => 
     f.$('btn-purge-ls').click(); f.w.localStorage.setItem('data', 'y'); f.$('confirm-ok').click();
     f.$('confirm-cancel').click();
     f.$('btn-purge-ls').click();
-    assert.equal(f.$('confirm-ok').disabled, false); assert.doesNotMatch(f.text(), /^New data/);
+    assert.equal(f.$('confirm-ok').hasAttribute('aria-disabled'), false); assert.doesNotMatch(f.text(), /^New data/);
   } finally { f.dom.window.close(); }
 });
 
@@ -88,5 +90,34 @@ test('Cache Storage is read again while the question is open; one confirmation i
     assert.match(f.text(), /^Removes 2 entries in 1 cache/); assert.equal(f.button(), 'Remove 2 entries'); assert.match(f.text(), /cannot be undone/);
     f.$('confirm-ok').click(); await tick();
     assert.deepEqual(f.cacheNames, []); assert.equal(f.open(), false);
+  } finally { f.dom.window.close(); }
+});
+
+test('confirming while Cache Storage is still being read runs the action after that read', async () => {
+  for (const id of ['btn-purge-cs', 'btn-purge-caches', 'btn-purge-all']) {
+    const f = await setup('en');
+    try {
+      f.cacheNames.push('app', 'map'); f.w.localStorage.setItem('data', 'y');
+      let release; const order = [];
+      f.w.caches.open = name => new Promise(resolve => { order.push('open ' + name); release = () => resolve({ keys: async () => [1] }); });
+      const remove = f.w.caches.delete; f.w.caches.delete = name => { order.push('delete ' + name); return remove(name); };
+      f.$(id).click(); await tick();
+      assert.deepEqual(order, ['open app']);
+      f.$('confirm-ok').click(); await tick();
+      assert.equal(f.open(), false); assert.deepEqual(order, ['open app'], 'nothing is deleted while a cache is being opened');
+      release(); await tick();
+      assert.deepEqual(f.cacheNames, []); assert.equal(f.w.localStorage.getItem('data'), id === 'btn-purge-all' ? null : 'y');
+      assert.ok(f.$('purge-result').textContent.length > 20, 'the result is shown');
+    } finally { f.dom.window.close(); }
+  }
+});
+
+test('a question opens while Cache Storage is still being read', async () => {
+  const f = await setup('en');
+  try {
+    f.cacheNames.push('app');
+    f.w.caches.open = () => new Promise(() => {});
+    f.$('btn-purge-cs').click(); await tick(); f.$('confirm-cancel').click();
+    f.$('btn-purge-ls').click(); assert.equal(f.open(), true);
   } finally { f.dom.window.close(); }
 });
