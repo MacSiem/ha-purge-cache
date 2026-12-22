@@ -146,21 +146,61 @@ test('the login warning reads correctly for one key and for many', async () => {
   } finally { f.dom.window.close(); }
 });
 
-test('quick repeated clicks on confirm cannot confirm the next question unread', async () => {
+// A pointer click. jsdom counts timeStamp from another zero than performance.now(); browsers use the same one.
+const pointer = f => (id, x = 100, y = 100) => {
+  const event = new f.w.MouseEvent('click', { bubbles: true, composed: true, cancelable: true, detail: 1, clientX: x, clientY: y });
+  Object.defineProperty(event, 'timeStamp', { value: f.w.performance.now() });
+  f.$(id).dispatchEvent(event);
+};
+
+test('a series of quick clicks on confirm presses nothing else', async () => {
   const f = await setup('en');
+  const tap = pointer(f);
+  const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
   try {
     f.w.localStorage.setItem('data', 'x'); f.w.sessionStorage.setItem('form', 'y');
-    f.$('btn-purge-ls').click(); f.$('confirm-ok').click(); await tick();
+    f.$('btn-purge-ls').click(); tap('confirm-ok'); await tick();
     assert.equal(f.w.localStorage.getItem('data'), null);
-    f.$('btn-purge-ss').click(); assert.equal(f.open(), true);
-    f.$('confirm-ok').click(); await tick();
-    assert.equal(f.w.sessionStorage.getItem('form'), 'y', 'the third click of a series removes nothing');
-    assert.equal(f.open(), true); assert.equal(f.card.shadowRoot.activeElement.id, 'confirm-cancel');
+    // The series lasts longer than any fixed pause: each click is less than a second after the one before.
+    for (const gap of [150, 700, 700, 700]) { await wait(gap); tap('btn-purge-ss', 104, 98); assert.equal(f.open(), false, 'no question opens under the finger'); }
+    await wait(1050);
+    tap('btn-purge-ss'); assert.equal(f.open(), true, 'the same place works again after a pause');
+    tap('confirm-ok', 300, 300); await tick();
+    assert.equal(f.w.sessionStorage.getItem('form'), null);
+    f.w.sessionStorage.setItem('form', 'z');
+    tap('btn-purge-ss', 100, 200); assert.equal(f.open(), true, 'a click elsewhere works at once');
+    tap('confirm-ok', 300, 300); await tick(); f.w.sessionStorage.setItem('form', 'k');
+    f.$('btn-purge-ss').click(); assert.equal(f.open(), true, 'the keyboard is not affected');
+  } finally { f.dom.window.close(); }
+});
+
+test('a series of clicks that goes on during a slow clean-up presses nothing when it ends', async () => {
+  const f = await setup('en');
+  const tap = pointer(f);
+  const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+  try {
+    f.cacheNames.push('app'); f.w.sessionStorage.setItem('form', 'y');
+    const remove = f.w.caches.delete.bind(f.w.caches);
+    f.w.caches.delete = async name => { await wait(1300); return remove(name); };
+    f.$('btn-purge-cs').click(); await wait(20); tap('confirm-ok'); await tick();
+    assert.equal(f.$('btn-purge-ss').disabled, true, 'no click event reaches the card while buttons are disabled');
+    for (let i = 0; i < 300 && f.$('btn-purge-ss').disabled; i++) await wait(10);
+    assert.equal(f.$('btn-purge-ss').disabled, false);
+    tap('btn-purge-ss'); assert.equal(f.open(), false); await wait(300); tap('btn-purge-ss'); assert.equal(f.open(), false);
+    await wait(1050); tap('btn-purge-ss'); assert.equal(f.open(), true);
+    assert.equal(f.w.sessionStorage.getItem('form'), 'y');
+  } finally { f.dom.window.close(); }
+});
+
+test('clicks during the pause of a question asked again keep the pause going', async () => {
+  const f = await setup('en');
+  try {
+    f.w.sessionStorage.clear(); f.$('btn-purge-ss').click();
+    f.w.sessionStorage.setItem('form', 'y');
+    for (let i = 0; i < 5; i++) { f.$('confirm-ok').click(); await new Promise(resolve => setTimeout(resolve, 400)); }
+    assert.equal(f.w.sessionStorage.getItem('form'), 'y'); assert.equal(f.open(), true);
     await new Promise(resolve => setTimeout(resolve, 1050));
     f.$('confirm-ok').click(); await tick();
-    assert.equal(f.w.sessionStorage.getItem('form'), null, 'a deliberate click works after the pause');
-    await new Promise(resolve => setTimeout(resolve, 1050));
-    f.w.sessionStorage.setItem('form', 'z'); f.$('btn-purge-ss').click(); f.$('confirm-ok').click(); await tick();
-    assert.equal(f.w.sessionStorage.getItem('form'), null, 'an ordinary question has no pause');
+    assert.equal(f.w.sessionStorage.getItem('form'), null);
   } finally { f.dom.window.close(); }
 });

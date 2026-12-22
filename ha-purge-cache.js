@@ -1589,6 +1589,7 @@ class HAPurgeCache extends HTMLElement {
     super();
     this._lang = (navigator.language || '').startsWith('pl') ? 'pl' : 'en';
     this.attachShadow({ mode: 'open' });
+    this.shadowRoot.addEventListener('click', event => this._endClickSeries(event), true);
     this._hass = null;
     this._stats = {};
     this._showConfirm = false;
@@ -1628,9 +1629,6 @@ class HAPurgeCache extends HTMLElement {
     this.shadowRoot.querySelector('#confirm-cancel').focus({ preventScroll: true });
     const dialog = this.shadowRoot.querySelector('.confirm-dialog');
     if (dialog) dialog.scrollTop = 0; // a long summary starts at its first line
-    // Repeated clicks on the last confirm button can fall through to a button under it and open this
-    // question; the next click of that series must not confirm it unread.
-    if (Date.now() - this._confirmedAt < 600) this._pauseConfirm();
   }
 
   // Confirmation for an irreversible clean-up: the summary and the button
@@ -1678,6 +1676,24 @@ class HAPurgeCache extends HTMLElement {
     this.shadowRoot.querySelector('#confirm-cancel').focus({ preventScroll: true });
     this._pauseConfirm();
     return true;
+  }
+
+  // Repeated clicks on a confirm button go on after the question closes and would press whatever is under it,
+  // even open and confirm the next question. Clicks at the same place, each less than a second after the one
+  // before, belong to that series and do nothing. Keyboard clicks (detail 0) are not affected.
+  _endClickSeries(event) {
+    const last = this._clickSeries;
+    if (!last) return;
+    if (!event.detail || event.timeStamp - last.at >= 1000 || Math.hypot(event.clientX - last.x, event.clientY - last.y) > 30) {
+      if (event.detail) this._clickSeries = null;
+      return;
+    }
+    this._startClickSeries(event);
+    event.preventDefault(); event.stopImmediatePropagation();
+  }
+
+  _startClickSeries(event) {
+    this._clickSeries = event.detail ? { x: event.clientX, y: event.clientY, at: event.timeStamp } : null;
   }
 
   // Not `disabled`: the second click of a double click on a disabled button would take the focus off Cancel.
@@ -2269,6 +2285,9 @@ class HAPurgeCache extends HTMLElement {
 
   _refreshActionControls() {
     const disabled = !this.isConnected || !this._authorized() || !!this._operationPromise || this._effectsPending();
+    // Clicks on disabled buttons send no event: a series of clicks can only end after the buttons work again.
+    if (this._controlsDisabled && !disabled && this._clickSeries) this._clickSeries.at = performance.now();
+    this._controlsDisabled = disabled;
     this.shadowRoot?.querySelectorAll('.action-btn, button[data-key]').forEach(button => {
       button.disabled = disabled || (button.id === 'btn-hard-reload' && this._actionResult && !['success', 'no_data'].includes(this._actionResult.status));
     });
@@ -3275,13 +3294,13 @@ ${createUiV3({ language: this._lang }).css}
     const paused = () => this.shadowRoot.querySelector('#confirm-ok').getAttribute('aria-disabled') === 'true';
     // The changed question is taller: the second click of a double click lands on its text and must not move the focus.
     overlay.addEventListener('mousedown', event => { if (paused()) event.preventDefault(); });
-    this.shadowRoot.querySelector('#confirm-ok').addEventListener('click', async () => {
-      if (paused()) return;
+    this.shadowRoot.querySelector('#confirm-ok').addEventListener('click', async event => {
+      if (paused()) { this._pauseConfirm(); return; } // a longer series of clicks keeps the pause going
       if (this._purgeQuestionOutdated()) return;
       const action = this._pendingConfirm;
       const token = this._confirmToken;
       this._closeConfirm();
-      this._confirmedAt = Date.now();
+      this._startClickSeries(event);
       try { if (action && token && this._current(token)) await action(); }
       catch (_) { this._addLog(this._lang === 'pl' ? 'Nie można potwierdzić akcji.' : 'Action could not be confirmed.', 'error'); }
     });
