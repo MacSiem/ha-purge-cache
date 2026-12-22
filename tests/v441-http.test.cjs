@@ -31,6 +31,9 @@ for (const [language, missing, never, reload] of [
 ]) test(`http address (${language}): the question says what the browser does not offer; the result does not block the reload`, async () => {
   const f = await setup(language);
   try {
+    f.root.getElementById('btn-hard-reload').click();
+    assert.equal(f.root.querySelector('#confirm-ok').textContent, reload, 'also as the first question after opening the card');
+    f.root.getElementById('confirm-cancel').click();
     const [text] = ask(f, 'btn-purge-sw');
     assert.match(text, missing); assert.doesNotMatch(text, never);
     f.root.getElementById('confirm-cancel').click();
@@ -43,6 +46,10 @@ for (const [language, missing, never, reload] of [
     assert.equal(f.card._actionResult.status, 'success');
     const reloadButton = f.root.getElementById('btn-hard-reload');
     assert.equal(reloadButton.disabled, false);
+    for (const id of ['stat-sw', 'stat-cs']) assert.match(f.root.getElementById(id).textContent, language === 'pl' ? /Brak danych/ : /No data/, `${id} after the clean-up`);
+    const [again] = ask(f, 'btn-purge-sw');
+    assert.match(again, missing); assert.doesNotMatch(again, never);
+    f.root.getElementById('confirm-cancel').click();
     reloadButton.click();
     assert.equal(f.root.querySelector('#confirm-ok').textContent, reload);
   } finally { f.dom.window.close(); }
@@ -65,5 +72,18 @@ test('an empty store says so, one Service Worker takes the singular, and kept ca
     assert.equal(excluded, 1); assert.equal(button, 'Remove 1 key');
     f.root.getElementById('confirm-ok').click(); await tick();
     assert.equal(f.card._actionResult.components[0].removed, 1, 'the question and the result agree');
+  } finally { f.dom.window.close(); }
+});
+
+test('a browser that throws on Service Workers or Cache Storage leaves the other results intact', async () => {
+  const f = await setup('en');
+  try {
+    // jsdom's Window proxy hides exceptions from own getters; its prototype behaves like a browser.
+    Object.defineProperty(Object.getPrototypeOf(f.w), 'caches', { configurable: true, get() { throw new f.w.DOMException('denied', 'SecurityError'); } });
+    f.w.localStorage.setItem('data', 'x');
+    await f.card._purgeAll();
+    const rows = Object.fromEntries(f.card._actionResult.components.map(row => [row.store, row.status]));
+    assert.equal(rows.localStorage, 'success'); assert.equal(rows.cacheStorage, 'unconfirmed');
+    assert.equal(f.card._actionResult.status, 'partial');
   } finally { f.dom.window.close(); }
 });

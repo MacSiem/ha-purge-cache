@@ -73,6 +73,8 @@ function _pcCount(n, word, pl) {
   return `${text} ${_pcWord(n, word, pl)}`;
 }
 const _pcKnown = value => Number.isInteger(value) && value >= 0;
+// https is named as the reason only when the page is not on a secure address.
+const _pcHttps = pl => window.isSecureContext ? '' : pl ? ' (potrzebne jest https)' : ' (https is needed)';
 function _pcPurgeSummary(kind, stats, pl, key = null) {
   const ls = stats?.localStorage || {}, ss = stats?.sessionStorage || {};
   const sw = stats?.serviceWorkers || {}, cs = stats?.cacheStorage || {};
@@ -90,8 +92,8 @@ function _pcPurgeSummary(kind, stats, pl, key = null) {
   const empty = { ls: keyCount(ls) === 0, ss: keyCount(ss) === 0, sw: !!sw.unavailable || sw.count === 0, cs: !!cs.unavailable || cs.count === 0 };
   const failed = stores => stores.some(store => store.error)
     ? [pl ? 'Nie udało się teraz odczytać całej zawartości, więc czyszczenie może się nie udać. Po akcji sprawdź wynik.' : 'Not everything could be read just now, so the clean-up may not succeed. Check the result afterwards.'] : [];
-  const missing = name => pl ? `Ta przeglądarka nie udostępnia ${name} pod tym adresem (potrzebne jest https), więc nie ma tu czego usuwać.`
-    : `This browser does not offer ${name} at this address (https is needed), so there is nothing to remove here.`;
+  const missing = name => pl ? `Ta przeglądarka nie udostępnia ${name} pod tym adresem${_pcHttps(true)}, więc nie ma tu czego usuwać.`
+    : `This browser does not offer ${name} at this address${_pcHttps(false)}, so there is nothing to remove here.`;
   const none = name => pl ? `${name}: teraz nie ma tu nic do usunięcia.` : `${name}: there is nothing to remove right now.`;
   const loginData = pl
     ? 'Razem z nimi znika logowanie do Home Assistant w tej przeglądarce, ustawienia paneli i dane, które narzędzia HA Tools trzymają tylko tutaj, np. zapisy Baby Tracker, trace z Trace Viewer i dane Sentence Manager. Najpierw wyeksportuj to, czego potrzebujesz.'
@@ -1705,7 +1707,7 @@ class HAPurgeCache extends HTMLElement {
         confirmHardReload: 'Prze\u0142adowa\u0107 stron\u0119?\n\nStrona wczyta si\u0119 od nowa.\nNiezapisane dane mog\u0105 zosta\u0107 utracone.\n\nCzy kontynuowa\u0107?',
         statUnavailable: 'Brak danych',
         statReadFailed: 'Błąd odczytu',
-        logHardReload: '\u{1F504} Hard reload za 1s...',
+        logHardReload: '\u{1F504} Strona przeładuje się za 1 s…',
       },
       en: {
         safeGroup: 'Keep user data', dangerGroup: 'Deletes browser data', helpSummary: 'ⓘ How does it work?',
@@ -1745,7 +1747,7 @@ class HAPurgeCache extends HTMLElement {
         confirmHardReload: 'Perform Hard Reload?\n\nThe page will be fully reloaded.\nUnsaved data may be lost.\n\nContinue?',
         statUnavailable: 'No data',
         statReadFailed: 'Read failed',
-        logHardReload: '\u{1F504} Hard reload in 1s...',
+        logHardReload: '\u{1F504} The page reloads in 1 s…',
       }
     };
     this._tCache = { lang: this._lang, text: T[this._lang] || T.en };
@@ -2284,10 +2286,12 @@ class HAPurgeCache extends HTMLElement {
     const row = this._emptyComponent(store);
     // Without https a browser offers no Service Workers or Cache Storage at all: there is nothing
     // to remove, which is a complete answer and must not block the page reload.
-    if ((store === 'cacheStorage' && !window.caches) || (store === 'serviceWorkers' && !navigator.serviceWorker)) {
-      return Object.assign(row, { status: 'no_data', reason: 'not_offered' });
-    }
     let before;
+    try {
+      if ((store === 'cacheStorage' && !window.caches) || (store === 'serviceWorkers' && !navigator.serviceWorker)) {
+        return Object.assign(row, { status: 'no_data', reason: 'not_offered' });
+      }
+    } catch (_) { return row; }
     try { before = await this._snapshot(store, key, token); }
     catch (_) { return row; }
     if (!before || !this._current(token)) return null;
@@ -2479,6 +2483,11 @@ class HAPurgeCache extends HTMLElement {
       node.textContent = this._lang === 'pl' ? 'Wybrany zakres: wynik poniżej' : 'Selected scope: result below';
       return;
     }
+    if (row.reason === 'not_offered') {
+      this._stats[row.store] = { count: null, scopes: [], caches: [], unavailable: true };
+      node.innerHTML = `<span class="stat-num stat-unavail">—</span> <span class="stat-sub"><span data-locale-text="statUnavailable">${t.statUnavailable}</span></span>`;
+      return;
+    }
     if (row.after == null) {
       this._stats[row.store] = { count: null, error: 'read_failed' };
       node.innerHTML = `<span class="stat-num stat-unavail">—</span> <span data-locale-text="statReadFailed">${t.statReadFailed}</span>`;
@@ -2573,8 +2582,8 @@ class HAPurgeCache extends HTMLElement {
       ? { localStorage: 'localStorage', sessionStorage: 'sessionStorage', cacheStorage: 'Cache Storage', serviceWorkers: 'Service Workers', toolScripts: 'Skrypty narzędzi HA Tools' }
       : { localStorage: 'localStorage', sessionStorage: 'sessionStorage', cacheStorage: 'Cache Storage', serviceWorkers: 'Service Workers', toolScripts: 'HA Tools scripts' };
     const emptyMessages = pl
-      ? { empty_scope: 'Brak elementów do usunięcia w wybranym magazynie.', no_scripts_found: 'Nie znaleziono pasujących skryptów HACS. Niczego nie pobrano.', not_offered: 'Ta przeglądarka nie udostępnia tego magazynu pod tym adresem (potrzebne jest https). Nie ma tu czego usuwać.' }
-      : { empty_scope: 'There was nothing to remove from the selected store.', no_scripts_found: 'No eligible HACS scripts were found. Nothing was fetched.', not_offered: 'This browser does not offer this storage at this address (https is needed). There is nothing to remove here.' };
+      ? { empty_scope: 'Brak elementów do usunięcia w wybranym magazynie.', no_scripts_found: 'Nie znaleziono pasujących skryptów HACS. Niczego nie pobrano.', not_offered: `Ta przeglądarka nie udostępnia tego magazynu pod tym adresem${_pcHttps(true)}. Nie ma tu czego usuwać.` }
+      : { empty_scope: 'There was nothing to remove from the selected store.', no_scripts_found: 'No eligible HACS scripts were found. Nothing was fetched.', not_offered: `This browser does not offer this storage at this address${_pcHttps(false)}. There is nothing to remove here.` };
     container.innerHTML = `<h3>${pl ? 'Wynik wybranej akcji' : 'Selected action result'}</h3>${ui.statusHtml(this._actionResult.status)}` + this._actionResult.components.map(row => {
       if (row.reason === 'not_offered') return `<section class="purge-component"><h4>${this._esc(storeNames[row.store] || row.store)}</h4>${ui.statusHtml(row.status)}<p>${emptyMessages.not_offered}</p></section>`;
       const measured = value => Number.isSafeInteger(value) && value >= 0;
@@ -3158,7 +3167,7 @@ ${createUiV3({ language: this._lang }).css}
             <p id="confirm-msg"></p>
             <div class="confirm-dialog-btns">
               <button class="btn-cancel" id="confirm-cancel">${this._lang === 'pl' ? 'Anuluj' : 'Cancel'}</button>
-              <button class="btn-confirm-ok" id="confirm-ok">${this._lang === 'pl' ? 'Wyczy\u015B\u0107' : 'Confirm'}</button>
+              <button class="btn-confirm-ok" id="confirm-ok">${this._lang === 'pl' ? 'Prze\u0142aduj' : 'Reload'}</button>
             </div>
           </div>
         </div>
