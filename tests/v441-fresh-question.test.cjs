@@ -153,6 +153,27 @@ const pointer = f => (id, x = 100, y = 100) => {
   f.$(id).dispatchEvent(event);
 };
 
+test('a double click that opens a question does not confirm it', async () => {
+  const f = await setup('en');
+  const tap = pointer(f), wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+  try {
+    f.w.localStorage.setItem('data', 'x');
+    for (const opener of ['btn-purge-all', 'btn-purge-ls']) {
+      tap(opener); assert.equal(f.open(), true);
+      await wait(150); tap('confirm-ok', 110, 95); await tick();
+      assert.equal(f.w.localStorage.getItem('data'), 'x', opener); assert.equal(f.open(), true);
+      f.$('confirm-overlay').dispatchEvent(new f.w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+      assert.equal(f.open(), false);
+    }
+    const key = [...f.card.shadowRoot.querySelectorAll('button[data-key]')].find(b => b.dataset.key === 'data'); key.id = 'one-key';
+    tap('one-key'); assert.equal(f.open(), true); tap('confirm-ok'); await tick();
+    assert.equal(f.w.localStorage.getItem('data'), 'x', 'one key');
+    tap('confirm-cancel', 200, 200); assert.equal(f.open(), false, 'a click elsewhere works at once');
+    tap('btn-purge-ls'); tap('confirm-ok', 100, 160); await tick();
+    assert.equal(f.w.localStorage.getItem('data'), null, 'a deliberate click elsewhere confirms at once');
+  } finally { f.dom.window.close(); }
+});
+
 test('a series of quick clicks on confirm presses nothing else', async () => {
   const f = await setup('en');
   const tap = pointer(f);

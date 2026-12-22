@@ -1589,7 +1589,7 @@ class HAPurgeCache extends HTMLElement {
     super();
     this._lang = (navigator.language || '').startsWith('pl') ? 'pl' : 'en';
     this.attachShadow({ mode: 'open' });
-    this.shadowRoot.addEventListener('click', event => this._endClickSeries(event), true);
+    this.shadowRoot.addEventListener('click', event => this._oneClickPerSeries(event), true);
     this._hass = null;
     this._stats = {};
     this._showConfirm = false;
@@ -1678,22 +1678,20 @@ class HAPurgeCache extends HTMLElement {
     return true;
   }
 
-  // Repeated clicks on a confirm button go on after the question closes and would press whatever is under it,
-  // even open and confirm the next question. Clicks at the same place, each less than a second after the one
-  // before, belong to that series and do nothing. Keyboard clicks (detail 0) are not affected.
-  _endClickSeries(event) {
+  // A question opens and closes under the pointer, so the second click of a double click could confirm a question
+  // nobody has read, or press the button behind it. A click on a button of the card starts a series: further clicks
+  // at the same place, each less than a second after the one before, do nothing. Keyboard clicks (detail 0) and
+  // clicks elsewhere are not affected.
+  _oneClickPerSeries(event) {
+    if (!event.detail) return;
     const last = this._clickSeries;
-    if (!last) return;
-    if (!event.detail || event.timeStamp - last.at >= 1000 || Math.hypot(event.clientX - last.x, event.clientY - last.y) > 30) {
-      if (event.detail) this._clickSeries = null;
+    const now = { x: event.clientX, y: event.clientY, at: event.timeStamp };
+    if (last && now.at - last.at < 1000 && Math.hypot(now.x - last.x, now.y - last.y) <= 30) {
+      this._clickSeries = now;
+      event.preventDefault(); event.stopImmediatePropagation();
       return;
     }
-    this._startClickSeries(event);
-    event.preventDefault(); event.stopImmediatePropagation();
-  }
-
-  _startClickSeries(event) {
-    this._clickSeries = event.detail ? { x: event.clientX, y: event.clientY, at: event.timeStamp } : null;
+    this._clickSeries = event.target.closest?.('.action-btn, button[data-key], .confirm-dialog button') ? now : null;
   }
 
   // Not `disabled`: the second click of a double click on a disabled button would take the focus off Cancel.
@@ -3294,13 +3292,12 @@ ${createUiV3({ language: this._lang }).css}
     const paused = () => this.shadowRoot.querySelector('#confirm-ok').getAttribute('aria-disabled') === 'true';
     // The changed question is taller: the second click of a double click lands on its text and must not move the focus.
     overlay.addEventListener('mousedown', event => { if (paused()) event.preventDefault(); });
-    this.shadowRoot.querySelector('#confirm-ok').addEventListener('click', async event => {
-      if (paused()) { this._pauseConfirm(); return; } // a longer series of clicks keeps the pause going
+    this.shadowRoot.querySelector('#confirm-ok').addEventListener('click', async () => {
+      if (paused()) { this._pauseConfirm(); return; }
       if (this._purgeQuestionOutdated()) return;
       const action = this._pendingConfirm;
       const token = this._confirmToken;
       this._closeConfirm();
-      this._startClickSeries(event);
       try { if (action && token && this._current(token)) await action(); }
       catch (_) { this._addLog(this._lang === 'pl' ? 'Nie można potwierdzić akcji.' : 'Action could not be confirmed.', 'error'); }
     });
@@ -3308,7 +3305,7 @@ ${createUiV3({ language: this._lang }).css}
       if ((e.key === 'Enter' || e.key === ' ') && !e.repeat && ['confirm-ok', 'confirm-cancel'].includes(this.shadowRoot.activeElement?.id)) {
         e.preventDefault(); e.stopPropagation(); this.shadowRoot.activeElement.click();
       }
-      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); this._closeConfirm(); }
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); this._clickSeries = null; this._closeConfirm(); }
       if (e.key === 'Tab') {
         e.preventDefault();
         const cancel = this.shadowRoot.querySelector('#confirm-cancel');
